@@ -34,13 +34,16 @@ class PythonArgs(NamedTuple):
 
 
 def parse_slice(s: str) -> Union[int, slice]:
-    """
-    Turn:
-      '5'     → 5
-      '2:10'  → slice(2,10)
-      '3:15:2'→ slice(3,15,2)
-      ':5'    → slice(None,5)
-      '-1'    → -1
+    """Parse a --lines value as an integer index or a Python slice.
+
+    Omitted slice components default to None. Invalid indices and excess
+    colons raise argparse.ArgumentTypeError. Non-integer slice components
+    raise ValueError.
+
+    >>> parse_slice('-1')
+    -1
+    >>> parse_slice('2::3')
+    slice(2, None, 3)
     """
     if ":" in s:
         parts = s.split(":")
@@ -58,6 +61,7 @@ def parse_slice(s: str) -> Union[int, slice]:
 
 class NoEllipsisFormatter(argparse.HelpFormatter):
     def _format_action_invocation(self, action):
+        """Show PATTERN [INDEX] for search options that accept an index."""
         # For -s/--start, -e/--end, -p/--pyreg, -rp/--rpyreg: force "PATTERN [INDEX]"
         if action.dest in ("start", "end", "pyreg", "rpyreg"):
             opts = ", ".join(action.option_strings)
@@ -67,9 +71,9 @@ class NoEllipsisFormatter(argparse.HelpFormatter):
 
 
 def get_args() -> PythonArgs:
-    """
-    Parse command-line args and always return a PythonArgs. If `-v/--version`
-    is passed, argparse will do its own print+exit, so we never “fall off the end.”
+    """Parse the command line into PythonArgs for validation by sense_check.
+
+    argparse exits after displaying help, the version or a parsing error.
     """
     pk = argparse.ArgumentParser(
         prog="rygex",

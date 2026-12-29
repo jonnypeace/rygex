@@ -2,6 +2,17 @@ from rygex.args import PythonArgs
 from rygex.models import RustParsed, new_rustparsed
 
 def rust_args_parser(args: PythonArgs) -> dict:
+    """Translate CLI options into keyword arguments for the Rust searches.
+
+    Convert the path to a string and delimiter positions to integers.
+    With omitall, trim the full length of each supplied delimiter.
+    Drop options set to None and retain both boolean flags.
+
+    >>> args = PythonArgs(start=["[", "2"], end=["]"], omitall=True)
+    >>> options = rust_args_parser(args)
+    >>> options["start_index"], options["omit_first"], options["omit_last"]
+    (2, 1, 1)
+    """
     rp: RustParsed = new_rustparsed()
     if args.file:
         rp['file_path'] = str(args.file)

@@ -13,6 +13,7 @@ class RustParsed(TypedDict, total=False):
 
 
 def new_rustparsed() -> RustParsed:
+    """Return a new dictionary of Rust search options with both flags off."""
     return {
         "file_path":           None,
         "start_delim":         None,

@@ -8,6 +8,16 @@ from dataclasses import dataclass
 
 
 def grouped_iter(file_data: Iterable[str],test_reg: re.Pattern, int_list: list):
+    """Return one space-joined selection per matching input line.
+
+    For multiple capture groups, select from the first match on each line.
+    With zero or one group, select from all strings returned by findall.
+    Positions in int_list are one-based. A zero selects all values.
+    Values retain their original order.
+
+    >>> grouped_iter(["x=12 y=34", "skip"], re.compile("([a-z])=([0-9]+)"), [2])
+    ['12']
+    """
     temp_list: list = []
     for line in file_data:
         reg_match = test_reg.findall(line)
@@ -25,7 +35,11 @@ def grouped_iter(file_data: Iterable[str],test_reg: re.Pattern, int_list: list):
 
 
 def rygex_search(args: PythonArgs, func_search: Iterable[str] = None)-> list:
-    '''Python regex search using --pyreg, can be either case sensitive or insensitive'''
+    """Apply --pyreg to the text lines supplied in func_search.
+
+    A pattern alone returns each matching line once. A second argument
+    selects values with grouped_iter using space-separated positions.
+    """
     parsed = rygex_parser(args)
     match parsed.pygen_length:
         case 1: # defaults to printing full line if regular expression matches
@@ -46,6 +60,13 @@ def rygex_search(args: PythonArgs, func_search: Iterable[str] = None)-> list:
 
 def mmap_reader(file_path: str, regex_pattern: str,
                 criteria: Literal['line', 'match'], insensitive: bool = False) -> Generator[tuple[bytes], Any, Any]: # single threaded
+    """Yield one tuple per regex match in a nonempty memory-mapped file.
+
+    The pattern is encoded as UTF-8 and matched against bytes. With 'line',
+    each tuple contains the enclosing line without its trailing LF, so a
+    line may repeat. With 'match', yield the capture groups as bytes, with
+    None for unmatched groups. A pattern without groups yields empty tuples.
+    """
 
     with open(file_path, 'rb', buffering=0) as file:
         with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mm:
@@ -78,6 +99,11 @@ class ParserPyReg:
 
 
 def rygex_parser(args: PythonArgs):
+    """Compile args.pyreg and return a fresh ParserPyReg for the search.
+
+    Honor args.insensitive and parse the optional space-separated positions.
+    Invalid patterns raise re.error and invalid positions raise ValueError.
+    """
 
     test_reg: re.Pattern = re.compile(args.pyreg[0], re.IGNORECASE) if args.insensitive else re.compile(args.pyreg[0])
     # Splitting the arg for capture groups into a list
@@ -98,6 +124,7 @@ class ReaderArgs(TypedDict):
     insensitive: bool
 
 def reader_args_parser(file_path, args: PythonArgs):
+    """Build keyword arguments for mmap_reader in capture-group mode."""
     return ReaderArgs(
         file_path=file_path,
         regex_pattern=args.pyreg[0],
@@ -107,7 +134,13 @@ def reader_args_parser(file_path, args: PythonArgs):
 
 
 def rygex_mmap(args: PythonArgs, file_path): # single threaded
-    '''Python regex search using --pyreg, can be either case sensitive or insensitive'''
+    """Return one UTF-8 string per match in a nonempty memory-mapped file.
+
+    A pattern alone returns whole lines. With a second --pyreg argument,
+    join the selected one-based capture groups in pattern order, skipping
+    unmatched groups. Zero selects all groups. Invalid UTF-8 in selected
+    bytes raises UnicodeDecodeError.
+    """
     parsed = rygex_parser(args)
     reader_args: ReaderArgs = reader_args_parser(file_path, args)
     
@@ -131,23 +164,29 @@ def rygex_mmap(args: PythonArgs, file_path): # single threaded
 _mm: mmap.mmap
 
 def _init_worker(mmap_path: str):
-    """Worker initializer: open & mmap the file once, disable GC."""
+    """Map the input file once per worker and disable cyclic garbage collection."""
     global _mm
     f = open(mmap_path, 'rb')
     _mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
     gc.disable()
 
 def _rygex_worker_lines(args: Any, lines: list[str]) -> list[Any]:
+    """Return the --pyreg results for a batch of decoded lines."""
     return rygex_search(args=args, func_search=lines)
 
 def _rygex_worker_range(args: Any, byte_range: tuple[int,int]) -> list[Any]:
+    """Search lines in a half-open byte range, ignoring invalid UTF-8 bytes."""
     start, end = byte_range
     chunk = _mm[start:end]
     lines = [ln.decode('utf8', 'ignore') for ln in chunk.splitlines()]
     return rygex_search(args=args, func_search=lines)
 
 def _compute_byte_ranges(file_path: str, chunk_size_bytes: int) -> list[tuple[int,int]]:
-    """Split the file into newline-aligned byte ranges ~chunk_size_bytes."""
+    """Split a nonempty file into half-open byte ranges ending at LF or EOF.
+
+    Each range extends from its target size through the next newline so a
+    worker can search complete lines.
+    """
     size = os.path.getsize(file_path)
     ranges: list[tuple[int,int]] = []
     with open(file_path, 'rb') as f, \
@@ -168,7 +207,11 @@ def chunked_line_reader(
     file_path: str | None = None,
     stdin=None
 ) -> Iterable[list[str]]:
-    """Yield lists of lines (decoded) from file_path or stdin."""
+    """Yield batches of up to chunk_size lines with trailing newlines removed.
+
+    Open and close file_path if supplied. Otherwise read from the caller's
+    text stream and leave it open. Raise ValueError if neither is supplied.
+    """
     source = open(file_path, 'r') if file_path else stdin
     if source is None:
         raise ValueError("Need a valid file_path or piped stdin")
@@ -195,10 +238,12 @@ def multi_cpu(
     # for mmap reader
     chunk_size_bytes: int = 100 * 1024 * 1024
 ) -> Iterable[Any]:
-    """
-    Parallel regex over either:
-     - mmap-sliced byte-ranges if file_path is a real file
-     - or line-based chunks otherwise.
+    """Yield lists of --pyreg results as worker processes finish.
+
+    Supply a path with a readable size and a positive n_cores. For a regular
+    file, the target chunk_size_bytes is calculated from the file size and
+    worker count, overriding the supplied value. Other paths use batches
+    of chunk_size lines. Results can arrive out of file order.
     """
     
     # importing here to shave off some mseconds from import time if multi not used
