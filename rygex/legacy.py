@@ -27,7 +27,11 @@ def lower_search(file_list: Generator,
                  args,
                  checkFirst: int=0,
                  checkLast: int=0)-> list:
-    '''Lower start seach is case insensitive'''
+    """Return spans using the slice rules of normal_search, ignoring case.
+
+    Find delimiters in case-folded text and apply the resulting offsets to
+    the original lines. Missing occurrence indices default to 'all' in place.
+    """
     # If positional number value not set, default to all.
     if len(args.start) < 2:
         args.start.append('all')
@@ -89,7 +93,17 @@ def normal_search(file_list: Generator,
                   args,
                   checkFirst: int=0,
                   checkLast: int=0)-> list:
-    '''Normal start search, case sensitive'''
+    """Return case-sensitive spans from lines containing the start delimiter.
+
+    Numeric positions count occurrences from one. Search for the end in
+    the selected suffix and skip lines missing a requested occurrence.
+    Identical delimiters advance the end count by one. Missing positions
+    are filled in by appending 'all' to the delimiter lists in place,
+    leaving the corresponding edges of the line intact.
+
+    Each result is sliced as span[checkFirst:checkLast]. The default bounds
+    of 0 and 0 produce an empty string for each matching line.
+    """
     # If positional number value not set, default to all.
     if len(args.start) < 2:
         args.start.append('all')

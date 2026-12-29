@@ -3,10 +3,16 @@ from collections import Counter
 from rygex.args import PythonArgs
 
 def format_counts(counts: list[tuple[str,int]], args: PythonArgs) -> list[str]:
-    """
-    Given a list of (key, count) tuples from Rust, apply your
-    --sort/--rev/--lines logic and return lines like:
-      "{key:<{padding}}Line-Counts = {count}"
+    """Format (key, count) pairs as aligned lines for the CLI.
+
+    With --sort, sort the input list in place by count, highest first
+    with --rev. On its own, --rev reverses the order without changing
+    the list. Apply --lines after ordering, keeping the column width of
+    the full input.
+
+    >>> args = PythonArgs(sort=True, rev=True, lines=0)
+    >>> format_counts([("ant", 1), ("bee", 3)], args)
+    ['bee    Line-Counts = 3']
     """
     if not counts:
         return []
@@ -33,6 +39,11 @@ def format_counts(counts: list[tuple[str,int]], args: PythonArgs) -> list[str]:
     return [f"{k:{padding}}Line-Counts = {v}" for k, v in counts]
 
 def counter(pattern_search, args: PythonArgs):
+    """Count identical tuples of captured strings and format their totals.
+
+    Join each tuple with spaces for display only, so distinct tuples with
+    the same displayed text keep separate counts. Return ['0'] for no matches.
+    """
     pattern_search_dict = Counter(pattern_search)
     pattern_search_list = []
     for grp_tuple, cnt in pattern_search_dict.items():
@@ -44,6 +55,12 @@ def counter(pattern_search, args: PythonArgs):
         return ['0']
 
 def gen_keys(func: Callable, pattern: str, file: str, split_int: list[int], *args):
+    """Yield a space-separated key for each match from func(pattern, file, *args).
+
+    Pass a nonempty list of indexes in split_int. For Rust file iterators,
+    0 selects the entire match and capture groups start at 1. For example,
+    [2, 1] turns ("blue sky", "blue", "sky") into "sky blue".
+    """
     for m in func(pattern, file, *args):
         # Start with the first group
         t = m[split_int[0]]

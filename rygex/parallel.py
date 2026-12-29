@@ -6,6 +6,7 @@ from rygex.utils import getting_slice
 from .formatting import gen_keys
 
 def _chunk_worker(pattern: list[str], filename: str, start: int, end: int) -> dict[str, int]:
+    """Return match counts for the half-open byte range [start, end)."""
     c = Counter()
 
     split_int = getting_slice(pattern)
@@ -15,15 +16,16 @@ def _chunk_worker(pattern: list[str], filename: str, start: int, end: int) -> di
 
 
 def start_worker(args):
+    """Unpack a (pattern, filename, start, end) tuple and return its counts."""
     return _chunk_worker(*args)
 
 
 def make_byte_ranges(filename: str, n_workers: int) -> List[tuple[int,int]]:
-    """
-    Return a list of `n_workers` (start_byte, end_byte) pairs, covering
-    [0 .. file_size) without gaps or overlaps, each chunk beginning
-    immediately after a '\n' (except chunk 0 at byte 0) and ending
-    immediately after a '\n' (except the final chunk which ends at EOF).
+    """Return one half-open byte range per worker for a positive n_workers.
+
+    Move each internal boundary forward to just after the next LF or to
+    EOF. The ranges cover the file without overlap. Workers can receive
+    empty ranges when several boundaries fall on the same line.
     """
     total = os.path.getsize(filename)
     base, rem = divmod(total, n_workers)
@@ -80,6 +82,14 @@ def make_byte_ranges(filename: str, n_workers: int) -> List[tuple[int,int]]:
 
 
 def parallel_bytewise_count(pattern: list[str], filename: str, n_workers: int = 1) -> Counter:
+    """Count selected regex matches across a UTF-8 file using worker processes.
+
+    Supply a Rust regex and a space-separated list of indices in pattern,
+    for example ["(a)(b)", "2 1"]. Index zero denotes the full match.
+    Return a Counter keyed by the selected values joined in the given order.
+    Each worker searches its range independently, so matches cannot span
+    range boundaries.
+    """
     specs = []
     for (start, end) in make_byte_ranges(filename, n_workers):
         specs.append((pattern, filename, start, end))

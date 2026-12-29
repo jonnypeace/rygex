@@ -68,7 +68,12 @@ from rygex.parallel import parallel_bytewise_count
 
 
 def main_seq():
-    '''main sequence for arguments to run'''
+    """Run the requested search and return a list of output strings.
+
+    Generator searches and direct Rust totals return their counts early.
+    For other searches, an empty match list prints 'No Pattern Found' and
+    exits with status 0 before sorting, counting or slicing.
+    """
     pattern_search: list[str] = []
     args = get_args()
 
@@ -177,6 +182,7 @@ def main_seq():
 
 
 def main():
+    """Print each result on its own line and exit with status 1 on Ctrl-C."""
     try:
         for line in main_seq():
             print(line)

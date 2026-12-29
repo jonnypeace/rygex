@@ -2,9 +2,11 @@ from rygex.args import PythonArgs
 from rygex.utils import print_err
 
 def sense_check(args: PythonArgs, argTty: bool=False):
-    '''
-    Check args are sufficient for processing.
-    '''
+    """Check the input source, search options and delimiter trimming rules.
+
+    Set argTty to True when stdin is a terminal so a file is required.
+    On failure, print the first error to stderr and exit with status 1.
+    """
 
     # if not stdin or file, error
     if not args.file and argTty:
