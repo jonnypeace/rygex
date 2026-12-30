@@ -4,14 +4,17 @@ from rygex.models import RustParsed, new_rustparsed
 def rust_args_parser(args: PythonArgs) -> dict:
     """Translate CLI options into keyword arguments for the Rust searches.
 
-    Convert the path to a string and delimiter positions to integers.
-    With ``omitall``, trim the full length of each supplied delimiter.
-    Options set to ``None`` are dropped; the boolean flags are kept.
+    ``start``/``end`` are ``[delimiter, optional occurrence]`` lists:
+    the first item is the delimiter text, the second (if present) is
+    the 1-based occurrence to use. Positions are converted to
+    integers. With ``omitall``, trim the full length of each
+    supplied delimiter. Options set to ``None`` are dropped; the
+    boolean flags are kept.
 
-    >>> args = PythonArgs(start=["[", "2"], end=["]"], omitall=True)
+    >>> args = PythonArgs(start=["BEGIN", "2"], end=["END"], omitall=True)
     >>> opts = rust_args_parser(args)
     >>> opts["start_index"], opts["omit_first"], opts["omit_last"]
-    (2, 1, 1)
+    (2, 5, 3)
     """
     rp: RustParsed = new_rustparsed()
     if args.file:
