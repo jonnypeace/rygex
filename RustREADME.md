@@ -24,12 +24,11 @@ features it supports.  Unsupported flags (e.g. `re.VERBOSE`, `re.LOCALE`,
 From the repository root:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-maturin develop --release         # editable install + test build
-# or:
+uv sync --group dev                 # editable install + Rust build (via maturin)
+uv run pytest tests/ -q
+# or build a wheel:
 maturin build --release
-pip install --force-reinstall target/wheels/rygex-*.whl
+uv pip install --force-reinstall target/wheels/rygex-*.whl
 ```
 
 Smoke test:
