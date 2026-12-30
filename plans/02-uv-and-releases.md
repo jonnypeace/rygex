@@ -7,6 +7,20 @@ flow. No code action yet — this is the agreed plan to implement as
 
 Decisions already made (2026-12-30):
 
+- **Publish step: Option 0** (keep `pypa/gh-action-pypi-publish`)
+  — decided 2026-12-30. UV-only publishing may be revisited on a
+  rainy day, but CI/CD handles it for now.
+- **UV only** — the pip `dev` extra and `requirements.txt` are
+  dropped; no requirements file for now.
+- **Version source of truth: `Cargo.toml`** — maturin reads it
+  dynamically (`dynamic = ["version"]`); `--version` uses
+  `importlib.metadata` with a `Cargo.toml` fallback. `rygex/version.py`
+  deleted.
+- **`python-packages = ["rygex"]`** in `[tool.maturin]` is
+  required: without it, editable installs (`uv sync` /
+  `maturin develop`) install only `rygex_ext`, not the `rygex/`
+  package.
+
 1. **Windows + Linux wheels are required** — so a UV-only build
    (Linux-only) is not acceptable.
 2. **Keep publishing sdist** (see "What is an sdist?" below).

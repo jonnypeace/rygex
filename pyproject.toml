@@ -1,10 +1,11 @@
 [build-system]
-requires = ["maturin>=0.13"]
+requires = ["maturin>=1.8.6"]
 build-backend = "maturin"
 
 [project]
 name = "rygex"
-version = "0.1.15"
+# Version is taken dynamically from Cargo.toml (single source of truth).
+dynamic = ["version"]
 description = "A fast grep tool using a Rust-powered regex extension"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -21,6 +22,7 @@ classifiers = [
 # The following [tool.maturin] section tells maturin how to build the extension.
 [tool.maturin]
 bindings = "pyo3"
+python-packages = ["rygex"]
 # Include the Python package folder in the built wheel:
 include = ["rygex/**/*", "src/**/*", "rygex_ext.pyi"]
 
@@ -33,5 +35,8 @@ rygex = "rygex.cli:main"
 [project.urls]
 "Homepage" = "https://github.com/jonnypeace/rygex"
 
-[project.optional-dependencies]
-dev = ["pytest"]
+[dependency-groups]
+dev = ["pytest", "ruff", "ty"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

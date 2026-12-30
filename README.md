@@ -45,16 +45,15 @@ Tools like `grep`, `sed`, `awk`, `tail`, `head` are amazing—but often you find
    git clone https://github.com/jonnypeace/rygex.git
    cd rygex
    ```
-2. Install Python dependencies  
+2. Set up the development environment with [uv](https://docs.astral.sh/uv/)  
+   (this also builds the Rust extension, via maturin):
    ```bash
-   pip install -r requirements.txt
+   uv sync --group dev
    ```
-3. (Optional) Build and install the Rust extension  
+   To build a wheel instead (e.g. for the `rygex` command):
    ```bash
-    # Recommended in a python virtual environment
-    python3 -m venv .venv
-    maturin build --release
-    pip install target/wheels/rygex-*.whl --force-reinstall
+   maturin build --release
+   uv pip install --force-reinstall target/wheels/rygex-*.whl
    ```
 4. (Optional) If you need to run rygex as root but keep it in your venv, add your venv’s bin/ to secure_path in /etc/sudoers:  
    ```bash

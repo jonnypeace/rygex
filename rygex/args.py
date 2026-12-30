@@ -1,12 +1,26 @@
 import argparse
-# import importlib.metadata
-# from dataclasses import dataclass
 import os
+import re as _re
+from importlib import metadata as _metadata
 from pathlib import Path
 from typing import Optional, Union, NamedTuple
-from .version import __version__
 
-# __version__ = importlib.metadata.version("rygex")
+
+def _get_version() -> str:
+    """Version from installed package metadata, falling back to Cargo.toml.
+
+    Cargo.toml is the single source of truth: maturin reads it
+    dynamically, and the installed distribution metadata carries it.
+    """
+    try:
+        return _metadata.version("rygex")
+    except _metadata.PackageNotFoundError:
+        cargo = Path(__file__).resolve().parent.parent / "Cargo.toml"
+        match = _re.search(r'^version\s*=\s*"([^"]+)"', cargo.read_text(), _re.M)
+        return match.group(1) if match else "unknown"
+
+
+__version__ = _get_version()
 
 
 # @dataclass
