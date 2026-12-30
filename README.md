@@ -173,5 +173,3 @@ rygex -p 'User: (\w+)' '1' -f users.log
 ## License
 
 This project is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
-
-> Lockdown test — do not merge.
