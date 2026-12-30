@@ -1,6 +1,11 @@
 from typing import Optional, TypedDict
 
 class RustParsed(TypedDict, total=False):
+    """Keyword arguments accepted by the Rust file-search helpers.
+
+    All fields are optional; ``None`` values are dropped before the
+    call so the Rust side sees only what was set.
+    """
     file_path:           Optional[str]
     start_delim:         Optional[str]
     start_index:         Optional[int]
@@ -13,6 +18,7 @@ class RustParsed(TypedDict, total=False):
 
 
 def new_rustparsed() -> RustParsed:
+    """Return a fresh Rust search options dict with both flags off."""
     return {
         "file_path":           None,
         "start_delim":         None,

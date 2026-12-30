@@ -2,6 +2,27 @@ from rygex.args import PythonArgs
 from rygex.models import RustParsed, new_rustparsed
 
 def rust_args_parser(args: PythonArgs) -> dict:
+    """Translate CLI options into keyword arguments for the Rust searches.
+
+    ``start``/``end`` are ``[delimiter, optional occurrence]`` lists:
+    the first item is the delimiter text, the second (if present) is
+    the 1-based occurrence to use. Positions are converted to
+    integers. With ``omitall``, trim exactly the delimiter's
+    characters from each end of the captured span. Options set to
+    ``None`` are dropped; the boolean flags are kept.
+
+    Example: in ``"the moon on the hill is mighty"``, ``start``
+    ``["the", "2"]`` selects the second ``the`` and ``end``
+    ``["mighty", "1"]`` the first ``mighty``, capturing
+    ``"the hill is mighty"``; with ``omitall`` the delimiters
+    themselves are trimmed, leaving ``" hill is "`` (the
+    surrounding spaces are kept).
+
+    >>> args = PythonArgs(start=["the", "2"], end=["mighty", "1"], omitall=True)
+    >>> opts = rust_args_parser(args)
+    >>> opts["start_index"], opts["omit_first"], opts["omit_last"]
+    (2, 3, 6)
+    """
     rp: RustParsed = new_rustparsed()
     if args.file:
         rp['file_path'] = str(args.file)
