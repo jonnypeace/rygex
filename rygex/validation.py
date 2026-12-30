@@ -2,9 +2,12 @@ from rygex.args import PythonArgs
 from rygex.utils import print_err
 
 def sense_check(args: PythonArgs, argTty: bool=False):
-    '''
-    Check args are sufficient for processing.
-    '''
+    """Validate *args* before a search runs.
+
+    Set *argTty* to ``True`` when stdin is a terminal, so a ``--file``
+    is required. On any failure, print the first error to stderr and
+    exit with status 1 via :func:`rygex.utils.print_err`.
+    """
 
     # if not stdin or file, error
     if not args.file and argTty:
