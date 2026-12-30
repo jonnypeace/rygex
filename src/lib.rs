@@ -43,9 +43,14 @@ fn apply_flags(pattern: &str, flags: u32) -> String {
     if prefix.is_empty() {
         return pattern.to_string();
     }
-    // Try to merge with an existing inline group at the very start of the
-    // pattern, e.g. `(?m:...)` -> `(?mi:...)` or `(?m)...` -> `(?mi)...`.
-    if pattern.starts_with("(?") {
+    // Try to merge with an existing inline flag group at the very start
+    // of the pattern, e.g. `(?m:...)` -> `(?mi:...)` or `(?m)...` ->
+    // `(?mi)...`. Named groups (`(?P<...>`, `(?<...>`) are not flag
+    // groups, so they must not be merged into.
+    let is_inline_flags = pattern.len() > 2
+        && pattern.starts_with("(?")
+        && matches!(pattern.as_bytes()[2], b'i' | b'm' | b's' | b'x' | b'u');
+    if is_inline_flags {
         if let Some(idx) = pattern.find(|c| c == ':' || c == ')') {
             let (head, tail) = pattern.split_at(idx);
             // head looks like "(?xyz"
@@ -65,14 +70,10 @@ fn apply_flags(pattern: &str, flags: u32) -> String {
     format!("(?{}){}", prefix, pattern)
 }
 
-/// Snap a byte index to the nearest preceding UTF-8 char boundary in `s`.
-fn snap_to_char_boundary(s: &str, idx: usize) -> usize {
-    if idx >= s.len() { return s.len(); }
-    let mut i = idx;
-    while i > 0 && !s.is_char_boundary(i) {
-        i -= 1;
-    }
-    i
+/// Convert a char index (as Python's `re` uses for pos/endpos) to a byte
+/// index. Indices past the end clamp to the string length.
+fn char_idx_to_byte(s: &str, idx: usize) -> usize {
+    s.char_indices().nth(idx).map(|(b, _)| b).unwrap_or(s.len())
 }
 
 /// Build a (name -> index) mapping for a compiled regex's named groups.
@@ -264,7 +265,7 @@ impl PyMatch {
         let idx = self.group_index_opt(py, group)?;
         Ok(self.spans.get(idx)
             .filter(|(s, _)| *s != usize::MAX)
-            .map(|(s, _)| *s as isize)
+            .map(|(s, _)| self.byte_to_char(*s))
             .unwrap_or(-1))
     }
 
@@ -274,7 +275,7 @@ impl PyMatch {
         let idx = self.group_index_opt(py, group)?;
         Ok(self.spans.get(idx)
             .filter(|(_, e)| *e != usize::MAX)
-            .map(|(_, e)| *e as isize)
+            .map(|(_, e)| self.byte_to_char(*e))
             .unwrap_or(-1))
     }
 
@@ -284,7 +285,7 @@ impl PyMatch {
         let idx = self.group_index_opt(py, group)?;
         Ok(self.spans.get(idx)
             .filter(|(s, _)| *s != usize::MAX)
-            .map(|(s, e)| (*s as isize, *e as isize))
+            .map(|(s, e)| (self.byte_to_char(*s), self.byte_to_char(*e)))
             .unwrap_or((-1, -1)))
     }
 
@@ -374,6 +375,13 @@ impl PyMatch {
             .unbind())
     }
 
+    /// Truthy for a real match, falsy for the null (no-match) sentinel.
+    /// Without this, Python would fall back to __len__ and a successful
+    /// match with zero groups would be falsy.
+    fn __bool__(&self) -> bool {
+        self.spans.first().map(|(s, _)| *s != usize::MAX).unwrap_or(false)
+    }
+
     /// Number of capturing groups (excl. group 0) - len(m) matches re.Match.
     fn __len__(&self) -> usize {
         self.groups.len().saturating_sub(1)
@@ -395,7 +403,10 @@ impl PyMatch {
 
     /// m.repr() -> "<rygex.Match object; span=(s, e); match='...'>"
     fn __repr__(&self) -> String {
-        let (s, e) = self.spans.first().copied().unwrap_or((0, 0));
+        let (s, e) = match self.spans.first().copied() {
+            Some((s, e)) if s != usize::MAX => (self.byte_to_char(s), self.byte_to_char(e)),
+            _ => (-1, -1),
+        };
         let g0 = self.group_str(0).unwrap_or("");
         format!("<rygex.Match object; span=({}, {}); match={:?}>", s, e, g0)
     }
@@ -440,6 +451,11 @@ impl PyMatch {
 }
 
 impl PyMatch {
+    /// Convert a stored byte offset to the char index `re` reports.
+    fn byte_to_char(&self, byte: usize) -> isize {
+        self._string[..byte.min(self._string.len())].chars().count() as isize
+    }
+
     /// Helper: return the substring of group `idx`, or None.
     fn group_str(&self, idx: usize) -> Option<&str> {
         self.groups.get(idx).and_then(|g| g.as_deref())
@@ -463,11 +479,8 @@ impl PyMatch {
         if let Ok(i) = key.extract::<isize>() {
             let len = self.groups.len();
             if i < 0 {
-                let neg = (-i) as usize;
-                if neg == 0 || neg > len {
-                    return Err(PyIndexError::new_err(format!("no such group: {}", i)));
-                }
-                return Ok(len - neg);
+                // Python's re.Match rejects negative group indexes.
+                return Err(PyIndexError::new_err(format!("no such group: {}", i)));
             }
             let i = i as usize;
             if i >= len {
@@ -583,8 +596,12 @@ impl PyMatchIter {
 /// Iterator yielding `Match` objects, returned by `finditer()`/`Pattern.finditer()`.
 #[pyclass(module = "rygex_ext")]
 pub struct PyFindIter {
-    /// Owns the haystack string so that the leaked 'static captures remain valid.
+    /// Owns the searched slice so that the leaked 'static captures remain
+    /// valid. Never read directly -- the field itself is the lifetime guard.
+    #[allow(dead_code)]
     haystack: String,
+    /// The full original string; match spans are absolute byte offsets into it.
+    full_haystack: String,
     /// Pre-collected captures, made 'static by leaking a reference to
     /// `haystack` for the lifetime of this iterator.
     captures: VecDeque<RustCaptures<'static>>,
@@ -609,7 +626,7 @@ impl PyFindIter {
             None => return Ok(None),
         };
         let m = PyMatch::from_captures(
-            &caps, &slf.haystack, slf.base, &slf.name_to_index,
+            &caps, &slf.full_haystack, slf.base, &slf.name_to_index,
             slf.pos, slf.endpos, &slf.pattern_str, slf.flags
         );
         Ok(Some(Bound::new(py, m)?))
@@ -1236,16 +1253,15 @@ impl PyPattern {
         pos: usize,
         endpos: Option<usize>,
     ) -> PyResult<Bound<'py, PyMatch>> {
-        let hay_len = string.len();
-        let start = snap_to_char_boundary(string, pos.min(hay_len));
+        let start = char_idx_to_byte(string, pos);
         let end = match endpos {
-            Some(e) => snap_to_char_boundary(string, e.min(hay_len)),
-            None => hay_len,
+            Some(e) => char_idx_to_byte(string, e),
+            None => string.len(),
         };
         if start > end {
             return Err(PyValueError::new_err("pos must be <= endpos"));
         }
-        self.do_search(py, string, start, end, pos, endpos.unwrap_or(hay_len))
+        self.do_search(py, string, start, end, pos, endpos.unwrap_or_else(|| string.chars().count()))
     }
 
     /// p.match(string[, pos[, endpos]]) -> Match or None. Anchored at `pos`.
@@ -1257,16 +1273,15 @@ impl PyPattern {
         pos: usize,
         endpos: Option<usize>,
     ) -> PyResult<Bound<'py, PyMatch>> {
-        let hay_len = string.len();
-        let start = snap_to_char_boundary(string, pos.min(hay_len));
+        let start = char_idx_to_byte(string, pos);
         let end = match endpos {
-            Some(e) => snap_to_char_boundary(string, e.min(hay_len)),
-            None => hay_len,
+            Some(e) => char_idx_to_byte(string, e),
+            None => string.len(),
         };
         if start > end {
             return Err(PyValueError::new_err("pos must be <= endpos"));
         }
-        self.do_anchored(py, string, start, end, pos, endpos.unwrap_or(hay_len), false)
+        self.do_anchored(py, string, start, end, pos, endpos.unwrap_or_else(|| string.chars().count()), false)
     }
 
     /// p.fullmatch(string[, pos[, endpos]]) -> Match or None. Anchored at both ends.
@@ -1278,16 +1293,15 @@ impl PyPattern {
         pos: usize,
         endpos: Option<usize>,
     ) -> PyResult<Bound<'py, PyMatch>> {
-        let hay_len = string.len();
-        let start = snap_to_char_boundary(string, pos.min(hay_len));
+        let start = char_idx_to_byte(string, pos);
         let end = match endpos {
-            Some(e) => snap_to_char_boundary(string, e.min(hay_len)),
-            None => hay_len,
+            Some(e) => char_idx_to_byte(string, e),
+            None => string.len(),
         };
         if start > end {
             return Err(PyValueError::new_err("pos must be <= endpos"));
         }
-        self.do_anchored(py, string, start, end, pos, endpos.unwrap_or(hay_len), true)
+        self.do_anchored(py, string, start, end, pos, endpos.unwrap_or_else(|| string.chars().count()), true)
     }
 
     /// p.findall(string[, pos[, endpos]]) -> list
@@ -1303,11 +1317,10 @@ impl PyPattern {
         pos: usize,
         endpos: Option<usize>,
     ) -> PyResult<Bound<'py, PyList>> {
-        let hay_len = string.len();
-        let start = snap_to_char_boundary(string, pos.min(hay_len));
+        let start = char_idx_to_byte(string, pos);
         let end = match endpos {
-            Some(e) => snap_to_char_boundary(string, e.min(hay_len)),
-            None => hay_len,
+            Some(e) => char_idx_to_byte(string, e),
+            None => string.len(),
         };
         let slice = &string[start..end];
         let list = PyList::empty(py);
@@ -1318,17 +1331,19 @@ impl PyPattern {
                 let s = caps.get(0).map(|m| m.as_str()).unwrap_or("");
                 list.append(PyString::new(py, s))?;
             } else if n_groups == 1 {
+                // Python's re.findall returns '' for an unmatched group.
                 let item = match caps.get(1) {
                     Some(m) => PyString::new(py, m.as_str()).into_any(),
-                    None => py.None().into_bound(py).into_any(),
+                    None => PyString::new(py, "").into_any(),
                 };
                 list.append(item)?;
             } else {
                 let mut row: Vec<Py<PyAny>> = Vec::with_capacity(n_groups);
                 for i in 1..=n_groups {
+                    // Python's re.findall returns '' for an unmatched group.
                     let item: Py<PyAny> = match caps.get(i) {
                         Some(m) => PyString::new(py, m.as_str()).into_any().unbind(),
-                        None => py.None(),
+                        None => PyString::new(py, "").into_any().unbind(),
                     };
                     row.push(item);
                 }
@@ -1341,11 +1356,10 @@ impl PyPattern {
     /// p.finditer(string[, pos[, endpos]]) -> iterator of Match
     #[pyo3(signature = (string, pos=0, endpos=None))]
     fn finditer(&self, string: &str, pos: usize, endpos: Option<usize>) -> PyResult<PyFindIter> {
-        let hay_len = string.len();
-        let start = snap_to_char_boundary(string, pos.min(hay_len));
+        let start = char_idx_to_byte(string, pos);
         let end = match endpos {
-            Some(e) => snap_to_char_boundary(string, e.min(hay_len)),
-            None => hay_len,
+            Some(e) => char_idx_to_byte(string, e),
+            None => string.len(),
         };
         let slice_str = string[start..end].to_string();
         let caps: Vec<RustCaptures<'static>> = unsafe {
@@ -1355,10 +1369,11 @@ impl PyPattern {
         };
         Ok(PyFindIter {
             haystack: slice_str,
+            full_haystack: string.to_string(),
             captures: caps.into_iter().collect(),
             base: start,
             pos,
-            endpos: endpos.unwrap_or(hay_len),
+            endpos: endpos.unwrap_or_else(|| string.chars().count()),
             pattern_str: self.pattern_str.clone(),
             flags: self.flags,
             name_to_index: self.name_to_index.clone(),
@@ -1375,11 +1390,10 @@ impl PyPattern {
         pos: usize,
         endpos: Option<usize>,
     ) -> PyResult<Bound<'py, PyList>> {
-        let hay_len = string.len();
-        let start = snap_to_char_boundary(string, pos.min(hay_len));
+        let start = char_idx_to_byte(string, pos);
         let end = match endpos {
-            Some(e) => snap_to_char_boundary(string, e.min(hay_len)),
-            None => hay_len,
+            Some(e) => char_idx_to_byte(string, e),
+            None => string.len(),
         };
         let list = PyList::empty(py);
         for caps in self.inner.captures_iter(&string[start..end]) {
@@ -1488,8 +1502,7 @@ impl PyPattern {
     /// p.is_match(string[, pos]) -> bool. Cheap; does not build a Match.
     #[pyo3(signature = (string, pos=0))]
     fn is_match(&self, string: &str, pos: usize) -> bool {
-        let hay_len = string.len();
-        let start = snap_to_char_boundary(string, pos.min(hay_len));
+        let start = char_idx_to_byte(string, pos);
         self.inner.is_match(&string[start..])
     }
 
