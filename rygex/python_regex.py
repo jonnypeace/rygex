@@ -263,7 +263,10 @@ def multi_cpu(
     """
     
     # importing here to shave off some mseconds from import time if multi not used
-    from concurrent.futures import as_completed, ThreadPoolExecutor
+    # ProcessPoolExecutor (not threads): the Rust calls hold the GIL
+    # (no allow_threads/detach in src/lib.rs) and the mmap worker
+    # relies on per-worker initializer state.
+    from concurrent.futures import as_completed, ProcessPoolExecutor
     # n_cores = n_cores or os.cpu_count() or 1
     use_mmap = bool(file_path and Path(file_path).is_file())
 
@@ -293,7 +296,7 @@ def multi_cpu(
         executor_kwargs = {}
         tasks = list(reader())
 
-    with ThreadPoolExecutor(max_workers=n_cores, **executor_kwargs) as executor:
+    with ProcessPoolExecutor(max_workers=n_cores, **executor_kwargs) as executor:
         futures = [executor.submit(worker_fn, t) for t in tasks]
         for fut in as_completed(futures):
             yield fut.result()
