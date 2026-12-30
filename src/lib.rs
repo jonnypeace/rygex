@@ -596,7 +596,9 @@ impl PyMatchIter {
 /// Iterator yielding `Match` objects, returned by `finditer()`/`Pattern.finditer()`.
 #[pyclass(module = "rygex_ext")]
 pub struct PyFindIter {
-    /// Owns the searched slice so that the leaked 'static captures remain valid.
+    /// Owns the searched slice so that the leaked 'static captures remain
+    /// valid. Never read directly -- the field itself is the lifetime guard.
+    #[allow(dead_code)]
     haystack: String,
     /// The full original string; match spans are absolute byte offsets into it.
     full_haystack: String,
