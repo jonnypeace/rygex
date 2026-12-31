@@ -88,7 +88,7 @@ module-level helpers above.  Mirrors `re.Pattern`.
 | `pattern`    | `str` | Source pattern string passed to `compile`. |
 | `flags`      | `int` | The flag int it was compiled with. |
 | `groups`     | `int` | Number of capturing groups, excluding group 0. |
-| `groupindex` | `dict[str, int]` | Fresh dict mapping named groups to their group number. |
+| `groupindex()` | `dict[str, int]` | Method (not a property): fresh dict mapping named groups to their group number. |
 
 ### Methods
 
