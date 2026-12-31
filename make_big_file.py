@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 
-import gzip, sys
+import gzip
 import random
+import sys
 from pathlib import Path
 
 # To scale to 10 GiB, set TARGET_BYTES = 10 * 1024**3.
@@ -35,7 +36,9 @@ templates = [
 ]
 
 # Sample set of usernames to randomize
-user_list = ["admin", "root", "test", "guest", "ubuntu", "ec2-user", "pi", "oracle", "user1", "developer"]
+user_list = [
+    "admin", "root", "test", "guest", "ubuntu", "ec2-user", "pi", "oracle", "user1", "developer"
+]
 
 # Pre-build a chunk of about 1 MiB worth of random log lines
 line_samples = []
@@ -44,7 +47,7 @@ while line_bytes_total < 1 * 1024**2:  # build until ~1 MiB uncompressed
     ip = random.choice(ip_list)
     user = random.choice(user_list)
     tmpl = random.choice(templates)
-    line = f"Jan  1 00:00:00 server sshd[12345]: " + tmpl.format(user=user, ip=ip)
+    line = "Jan  1 00:00:00 server sshd[12345]: " + tmpl.format(user=user, ip=ip)
     line_bytes = line.encode("utf-8")
     line_samples.append(line_bytes)
     line_bytes_total += len(line_bytes)
@@ -68,7 +71,7 @@ with gzip.open(out_path, "wb") as f:
         ip = random.choice(ip_list)
         user = random.choice(user_list)
         tmpl = random.choice(templates)
-        line = f"Jan  1 00:00:00 server sshd[12345]: " + tmpl.format(user=user, ip=ip)
+        line = "Jan  1 00:00:00 server sshd[12345]: " + tmpl.format(user=user, ip=ip)
         line_bytes = line.encode("utf-8")
         if current_bytes + len(line_bytes) > remaining_bytes:
             break
