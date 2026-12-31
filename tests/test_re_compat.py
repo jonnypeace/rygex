@@ -238,6 +238,7 @@ def test_split_empty_match_equiv():
 
 def test_group_accessors_equiv():
     re_m = re.compile(r"(?P<name>\w+)=(\d+)").search("a=1")
+    assert re_m is not None
     rx_m = rx.compile(r"(?P<name>\w+)=(\d+)").search("a=1")
     assert re_m.group(0) == rx_m.group(0)
     assert re_m.group(1, 2) == rx_m.group(1, 2)
@@ -256,6 +257,7 @@ def test_group_accessors_equiv():
 
 def test_unmatched_group_accessors_equiv():
     re_m = re.compile(r"(?P<a>\d)|x").search("x")
+    assert re_m is not None
     rx_m = rx.compile(r"(?P<a>\d)|x").search("x")
     assert re_m.group(1) == rx_m.group(1) is None
     assert re_m.groups() == rx_m.groups() == (None,)
@@ -274,6 +276,7 @@ def test_lastindex_lastgroup_equiv():
         (r"(\w)=(\d)", "a=1"),
     ]:
         re_m = re.compile(pattern).search(string)
+        assert re_m is not None
         rx_m = rx.compile(pattern).search(string)
         assert re_m.lastindex == rx_m.lastindex
         assert re_m.lastgroup == rx_m.lastgroup
@@ -301,6 +304,7 @@ def test_non_ascii_spans_are_char_indices():
         if pos:
             kw.setdefault("pos", pos)
         re_m = re.compile(r"\w+").search(s, **kw)
+        assert re_m is not None
         rx_m = rx.compile(r"\w+").search(s, **kw)
         assert rx_m.span() == re_m.span()
         assert rx_m.group() == re_m.group()
