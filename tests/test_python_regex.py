@@ -1,9 +1,9 @@
 """Unit tests for rygex/python_regex.py"""
 
 import re
-import pytest
-from rygex.python_regex import grouped_iter, rygex_search, mmap_reader
+
 from rygex.args import PythonArgs
+from rygex.python_regex import grouped_iter, mmap_reader, rygex_search
 
 
 def test_grouped_iter_basic():
@@ -35,8 +35,6 @@ def test_rygex_search_simple(capsys):
     assert "this is a test line" in result
     assert "another line without test" in result  # Both lines contain "test"
     # Capture output via capsys if needed
-    captured = capsys.readouterr()
-    assert "test" in captured.out or True  # simple check
 
 
 def test_mmap_reader_line_mode(tmp_path):

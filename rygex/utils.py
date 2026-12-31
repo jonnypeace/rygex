@@ -1,10 +1,12 @@
 import sys
 
+
 def print_err(msg):
     """Print *msg* in red to stderr and exit with status 1."""
-    colours = {'fail': '\033[91m', 'end': '\033[0m'}
-    print(f'{colours["fail"]}{msg}{colours["end"]}', file=sys.stderr)
+    colours = {"fail": "\033[91m", "end": "\033[0m"}
+    print(f"{colours['fail']}{msg}{colours['end']}", file=sys.stderr)
     sys.exit(1)
+
 
 def getting_slice(args_field: list[str]):
     """Parse the optional group numbers following a search pattern.
@@ -19,7 +21,7 @@ def getting_slice(args_field: list[str]):
     []
     """
     try:
-        split_str: list = args_field[1].split(' ')
+        split_str: list = args_field[1].split(" ")
     # IndexError occurs when entire lines are required
     except IndexError:
         split_str = []

@@ -44,6 +44,18 @@ jobs:
           name: wheels-${{ matrix.os }}-py${{ matrix.python-version }}
           path: wheelhouse/*.whl
 
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install dev dependencies
+        run: uv sync --group dev
+      - name: Lint and type-check
+        run: uv run ruff check rygex/ tests/ && uv run ty check rygex/ tests/
+      - name: Run tests
+        run: uv run pytest -q
+
   build_sdist:
     runs-on: ubuntu-latest
     steps:
