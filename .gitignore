@@ -16,4 +16,5 @@ cli.dist/
 *.txt
 *.gz
 !performance_results.txt
+!performance_results_2.txt
 build_nuitka.sh
