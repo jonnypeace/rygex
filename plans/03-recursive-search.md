@@ -1,9 +1,9 @@
 # Plan 3 — Recursive directory search (`grep -rn` style)
 
 Goal: `rygex -p|-rp|-g PATTERN -R -f <dir>` searches every file under a
-directory, prefixing hits with their path. No code action yet — this
-records the options considered and the recommended path, for
-implementation as `pi/` tasks.
+directory. `-p`/`-rp` prefix hits with their path; `-g` produces global
+counts. No code action yet — this records the options considered and the
+recommended path, for implementation as `pi/` tasks.
 
 ## Current state (verified)
 
@@ -100,10 +100,15 @@ walk-bound, extract the Rust walk then.
   Alternative considered: `-d/--dir` implying recursion. `-R`+`-f`
   is the smaller diff and keeps one source flag; switch to `-d`
   only if multiple roots are wanted (v2).
-- `--exclude GLOB` (repeatable, `fnmatch` on the file's name and on
-  each path component, e.g. `--exclude '*.pyc' --exclude '.git'`).
-  Built-in defaults, always on: skip `.git` directories and
-  symlinked directories (`followlinks=False`).
+- `--exclude GLOB` (repeatable). This is a shell-style `fnmatch` glob,
+  not a regex, applied to each component of the path relative to the
+  `-f` root, including directory names. For example, `--exclude '*.pyc'`
+  excludes matching filenames, and `--exclude '.git'` prunes any `.git`
+  directory. Patterns are matched per component, not against the whole
+  relative path. Dotfiles have no special handling: hidden files and
+  directories, including `.git`, are included unless an explicit exclude
+  matches them. Symlinked directories are not followed
+  (`followlinks=False`).
 - `--max-depth N` (optional, v1.1): limit descent from the root.
 - Non-goals for v1: `-s/-e`, `-F` (fixed-string), piped stdin,
   multiple roots, `--include`, `.gitignore` support, `-n`
@@ -151,7 +156,7 @@ walk-bound, extract the Rust walk then.
    rejects `-R` with stdin, rejects `-R` with `-s`/`-F` in v1.
    `rygex/recursive.py`: `iter_files(root, excludes, max_depth)`
    with the filtering above; unit tests on a `tmp_path` tree
-   (nested dirs, `.git`, symlink, empty, binary, excluded glob).
+   (nested dirs, dotfiles/`.git`, symlink, empty, binary, excluded glob).
 2. **Engines, sequential** (`pi/recursive-engines`): dispatch in
    `main_seq()` — when `args.recursive`, loop `iter_files` and
    aggregate per engine as above (`-g` early-return path merged
@@ -163,13 +168,24 @@ walk-bound, extract the Rust walk then.
 4. **Docs**: README usage + roadmap tick, `RustREADME.md` only if
    any Rust surface changes (none expected in A).
 
-## Open questions (decide before phase 1)
+## Decisions (confirmed)
 
-1. `-R` + `-f <dir>` vs `-d/--dir`? (Recommendation: `-R` + `-f`.)
-2. Should `-g` recursive counts be global (recommended) or
-   per-file prefixed counts? Global keeps `format_counts` intact.
-3. `--exclude` matching: basename only, or full relative path
-   with `fnmatch`? (Recommendation: basename **and** any path
-   component, so `--exclude '.git'` prunes the directory.)
-4. Hidden files (dotfiles other than `.git`): include by default
-   (like `grep -r`)? (Recommendation: yes; `.git` stays excluded.)
+1. Use `-R` with `-f <dir>`; no separate `-d` flag in v1.
+2. `-g` uses one global `Counter` across the tree and prints counts
+   without path prefixes.
+3. `--exclude` uses shell-style `fnmatch` globs against each path
+   component relative to the root, including directory components.
+4. Dotfiles receive no special treatment; there is no implicit `.git`
+   or hidden-file exclusion. Explicit `--exclude` patterns can still
+   exclude them.
+
+## `-g` follow-up (separate from recursive v1)
+
+Review and characterise the existing `-g` path before building on it.
+It is lazy and avoids materialising every match, but it is a count-only
+path with different capture-group and output semantics from `-p`/`-rp`.
+Inspection also reveals edge cases around pattern-only index selection,
+zero-length matches, strict UTF-8, and option handling. Do not silently
+change those semantics as part of the recursive change. Reuse the current
+engine for v1; consider a shared streaming engine only as a separate
+refactor if broader memory or capability improvements are wanted.
