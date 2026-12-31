@@ -48,5 +48,5 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "SIM", "FURB", "RUF"]
 
-[tool.ty]
+[tool.ty.environment]
 python-version = "3.12"

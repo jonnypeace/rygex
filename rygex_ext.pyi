@@ -176,7 +176,7 @@ class PyBytesFindIter(Iterator[PyBytesMatch]):
 
 #: Type alias for any Python object exposing the 1-D bytes buffer protocol
 #: (bytes, bytearray, memoryview, mmap.mmap). Matching `re.Pattern[bytes]`.
-BytesLike = bytes | bytearray | memoryview  # actually any buffer-protocol object
+BytesLike = bytes | bytearray | memoryview | mmap.mmap  # actually any buffer-protocol object
 
 
 class PyBytesPattern:

@@ -3,7 +3,7 @@ import math
 import mmap
 import os
 import sys
-from collections.abc import Generator, Iterable
+from collections.abc import Callable, Generator, Iterable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -52,6 +52,7 @@ def rygex_search(args: PythonArgs, func_search: Iterable[str] | None = None) -> 
     ``args.insensitive``.
     """
     parsed = rygex_parser(args)
+    func_search = func_search or ()
     match parsed.pygen_length:
         case 1:  # defaults to printing full line if regular expression matches
             for line in func_search:
@@ -165,6 +166,7 @@ class ReaderArgs(TypedDict):
 
 def reader_args_parser(file_path, args: PythonArgs):
     """Build :func:`mmap_reader` arguments in capture-group mode."""
+    assert args.pyreg is not None  # rygex_parser exits first when pyreg is empty
     return ReaderArgs(
         file_path=file_path,
         regex_pattern=args.pyreg[0],
@@ -217,6 +219,13 @@ def _init_worker(mmap_path: str):
     with open(mmap_path, "rb") as f:
         _mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
     gc.disable()
+
+
+def _rygex_worker_dispatch(args: Any, task: Any) -> list[Any]:
+    """Dispatch a task to the mmap-range or line-batch worker."""
+    if isinstance(task, tuple):
+        return _rygex_worker_range(args, task)
+    return _rygex_worker_lines(args, task)
 
 
 def _rygex_worker_lines(args: Any, lines: list[str]) -> list[Any]:
@@ -303,21 +312,28 @@ def multi_cpu(
     # relies on per-worker initializer state.
     from concurrent.futures import ProcessPoolExecutor, as_completed
 
-    # n_cores = n_cores or os.cpu_count() or 1
-    use_mmap = bool(file_path and Path(file_path).is_file())
+    n_cores = n_cores or os.cpu_count() or 1
+    use_mmap = file_path is not None and Path(file_path).is_file()
 
-    file_size = os.path.getsize(file_path)
-    # tasks_per_core = 4
-    # n_chunks = max( n_cores * tasks_per_core, 1 )
-    n_chunks = n_cores * 20
-    chunk_size_bytes = math.ceil(file_size / n_chunks)
+    if use_mmap:
+        assert file_path is not None
+        file_size = os.path.getsize(file_path)
+        # tasks_per_core = 4
+        # n_chunks = max( n_cores * tasks_per_core, 1 )
+        n_chunks = n_cores * 20
+        chunk_size_bytes = math.ceil(file_size / n_chunks)
+
+    worker_fn: Callable[[Any], list[Any]] = partial(_rygex_worker_dispatch, args)
+    tasks: list[Any]
 
     if use_mmap:
         # Prepare byte-ranges & mmap-worker
+        assert file_path is not None
         ranges = _compute_byte_ranges(file_path, chunk_size_bytes)
-        worker_fn = partial(_rygex_worker_range, args)
-        executor_kwargs = {"initializer": _init_worker, "initargs": (file_path,)}
         tasks = ranges
+        executor = ProcessPoolExecutor(
+            max_workers=n_cores, initializer=_init_worker, initargs=(file_path,)
+        )
     else:
         # Prepare line-reader & line-worker
         reader = partial(
@@ -326,11 +342,10 @@ def multi_cpu(
             file_path,
             sys.stdin if not sys.stdin.isatty() else None,
         )
-        worker_fn = partial(_rygex_worker_lines, args)
-        executor_kwargs = {}
         tasks = list(reader())
+        executor = ProcessPoolExecutor(max_workers=n_cores)
 
-    with ProcessPoolExecutor(max_workers=n_cores, **executor_kwargs) as executor:
+    with executor:
         futures = [executor.submit(worker_fn, t) for t in tasks]
         for fut in as_completed(futures):
             yield fut.result()
