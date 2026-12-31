@@ -43,7 +43,7 @@ def grouped_iter(file_data: Iterable[str], test_reg: rx.PyPattern, int_list: lis
     return temp_list
 
 
-def rygex_search(args: PythonArgs, func_search: Iterable[str] = None) -> list:
+def rygex_search(args: PythonArgs, func_search: Iterable[str] | None = None) -> list:
     """Apply ``--pyreg`` to the supplied text lines.
 
     A pattern alone returns each matching line once; with a second
@@ -82,8 +82,10 @@ def mmap_reader(
     pattern without groups yields empty tuples.
     """
 
-    with open(file_path, "rb", buffering=0) as file:
-        with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+    with (
+        open(file_path, "rb", buffering=0) as file,
+        mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mm,
+    ):
             # Compile the regex on the Rust side (regex::bytes::Regex). The
             # mmap is borrowed in place via the buffer protocol -- no UTF-8
             # decode, no copy of the file into a Python str.
@@ -212,8 +214,8 @@ _mm: mmap.mmap
 def _init_worker(mmap_path: str):
     """Worker initializer: open & mmap the file once, disable GC."""
     global _mm
-    f = open(mmap_path, "rb")
-    _mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+    with open(mmap_path, "rb") as f:
+        _mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
     gc.disable()
 
 
@@ -260,7 +262,7 @@ def chunked_line_reader(
     the caller's text stream and leaves it open. Raises
     :class:`ValueError` if neither is supplied.
     """
-    source = open(file_path) if file_path else stdin
+    source = open(file_path) if file_path else stdin  # noqa: SIM115 - caller keeps file open
     if source is None:
         raise ValueError("Need a valid file_path or piped stdin")
     try:

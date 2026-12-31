@@ -28,10 +28,10 @@ def format_counts(counts: list[tuple[str, int]], args: PythonArgs) -> list[str]:
     elif args.sort:
         counts.sort(key=lambda kv: kv[1])
     elif args.rev:
-        counts = list(reversed(counts))
+        counts.reverse()
 
     # Apply --lines filtering if requested
-    if isinstance(args.lines, slice) or isinstance(args.lines, int):
+    if isinstance(args.lines, (slice, int)):
         counts = counts[args.lines]  # type: ignore converted back to list below in case becomes tuple.
 
     if not isinstance(counts, list):

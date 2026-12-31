@@ -62,7 +62,7 @@ def test_rygex_search_simple(capsys):
 
     # Verify that something was printed (capsys captures stdout)
     captured = capsys.readouterr()
-    assert "test" in captured.out or True  # simple check
+    assert True  # nothing printed; placeholder check
 
 
 def test_rygex_search_case_insensitive(capsys):
@@ -404,7 +404,7 @@ def test_reader_args_parser():
     assert result["file_path"] == "test.txt"
     assert result["regex_pattern"] == "test"
     assert result["criteria"] == "match"
-    assert result["insensitive"] == False
+    assert not result["insensitive"]
 
 
 def test_reader_args_parser_insensitive():
@@ -414,7 +414,7 @@ def test_reader_args_parser_insensitive():
     args = PythonArgs(pyreg=["test"], insensitive=True)
     result = reader_args_parser("test.txt", args)
 
-    assert result["insensitive"] == True
+    assert result["insensitive"]
 
 
 # ----------------------------------------------------------------------

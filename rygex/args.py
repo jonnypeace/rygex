@@ -51,8 +51,8 @@ class PythonArgs(NamedTuple):
     totalcounts: bool = False
     multi: int | None = None
     gen: list[str] | None = None
-    # Note: we do NOT store “version” here, because we're using argparse’s built-in
-    #       action="version" (which never puts a “version” attribute in the Namespace).
+    # Note: we do NOT store "version" here, because we're using argparse's built-in
+    #       action="version" (which never puts a "version" attribute in the Namespace).
 
 
 def parse_slice(s: str) -> int | slice:
@@ -275,7 +275,7 @@ def get_args() -> PythonArgs:
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
-        help="Show program’s version number and exit",
+        help="Show program's version number and exit",
     )
 
     pk.add_argument(

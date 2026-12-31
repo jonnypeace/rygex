@@ -1,5 +1,6 @@
 """Unit tests for rygex_ext functions used in cli.py"""
 
+import mmap as _mmap
 import os
 import tempfile
 
@@ -521,7 +522,8 @@ def test_search_function():
 
 
 def test_search_no_match():
-    """Search when no match is found returns a null (falsy) PyMatch, mirroring `re.search` returning None."""
+    """Search when no match is found returns a null (falsy) PyMatch,
+    mirroring `re.search` returning None."""
     match = regex.search_re(r"\d+", "no numbers here")
     assert not match
 
@@ -652,9 +654,6 @@ def test_rust_regex_gen_no_matches():
 # memoryview, mmap) without a UTF-8 -> str decode.
 # ----------------------------------------------------------------------
 
-import mmap as _mmap
-
-
 def test_compile_bytes_basic_attributes():
     """compile_bytes returns a PyBytesPattern with str-style attrs."""
     p = regex.compile_bytes(rb"(\w+)-(\d+)", regex.IGNORECASE)
@@ -705,7 +704,7 @@ def test_bytes_finditer_groups_and_span():
 
 def test_bytes_finditer_optional_groups():
     p = regex.compile_bytes(rb"(a)(b)?")
-    m = list(p.finditer(b"ab ac"))[0]
+    m = next(iter(p.finditer(b"ab ac")))
     assert m.group(1) == b"a"
     assert m.group(2) == b"b"
     # second match: 'a' alone, group 2 unmatched

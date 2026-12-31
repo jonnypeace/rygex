@@ -14,7 +14,8 @@ def sense_check(args: PythonArgs, argTty: bool = False):
     if not args.file and argTty:
         print_err("Requires stdin from somewhere, either from --file or pipe")
 
-    # Removed the required field for start, with the intention to use either start or pyreg, and build a pyreg function
+    # Removed the required field for start, with the intention to use either start or
+    # pyreg, and build a pyreg function
     if (
         not args.start
         and not args.pyreg
@@ -23,7 +24,8 @@ def sense_check(args: PythonArgs, argTty: bool = False):
         and not args.gen
     ):
         print_err(
-            "This programme requires the (--start --end) or -p or -rp or - F flag to pattern match properly"
+            "This programme requires the (--start --end) or -p or -rp or -F flag to"
+            " pattern match properly"
         )
 
     if args.pyreg and len(args.pyreg) > 2:
@@ -35,10 +37,10 @@ def sense_check(args: PythonArgs, argTty: bool = False):
     if not args.start and args.pyreg and (args.omitall or args.omitfirst or args.omitlast):
         print_err("error, --pyreg not supported with --omitfirst or --omitlast or --omitall")
 
-    if args.omitfirst and args.start == None:
+    if args.omitfirst and args.start is None:
         print_err("error, --omitfirst without --start")
 
-    if args.omitlast and args.end == None:
+    if args.omitlast and args.end is None:
         print_err("error, --omitlast without --end")
 
     if (args.omitall and args.omitfirst) or (args.omitall and args.omitlast):
@@ -47,7 +49,8 @@ def sense_check(args: PythonArgs, argTty: bool = False):
     if args.start:
         if not len(args.start) > 1 and (args.omitall or args.omitfirst or args.omitlast):
             print_err(
-                "error, --start requires numerical index with --omitfirst or --omitlast or --omitall"
+                "error, --start requires numerical index with --omitfirst or --omitlast"
+                " or --omitall"
             )
         if not args.end:
             print_err("error, --start requires --end ")

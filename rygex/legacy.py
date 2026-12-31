@@ -46,7 +46,8 @@ def lower_search(file_list: Generator, args, checkFirst: int = 0, checkLast: int
             iter_start = int(args.start[1])
         except ValueError:
             print_err(
-                'Incorrect input for -s | --start - only string allowed to be used with start is "all", or integars. Check args'
+                'Incorrect input for -s | --start - only string allowed to be used with start is '
+                '"all", or integars. Check args'
             )
 
     # Sense check args.end and ensure 2nd arg is an int
@@ -83,8 +84,10 @@ def lower_search(file_list: Generator, args, checkFirst: int = 0, checkLast: int
                         new_index = new_str.casefold().index(lower_end, new_index + 1)
                     new_str = new_str[: new_index + length_end]
                 start_end.append(new_str[checkFirst:checkLast])
-                # ValueError occurs when the end string does not match, so we want to ignore those lines, hence pass.
-                # ValueError will probably occur also if you want an instance number from the start search, which does not exist,
+                # ValueError occurs when the end string does not match, so we want to ignore
+                # those lines, hence pass.
+                # ValueError will probably occur also if you want an instance number from the start
+                # search, which does not exist,
                 # so we would want to pass those as well.
             except ValueError:
                 pass
@@ -117,7 +120,8 @@ def normal_search(file_list: Generator, args, checkFirst: int = 0, checkLast: in
             iter_start = int(args.start[1])
         except ValueError:
             print_err(
-                'Incorrect input for -s | --start - only string allowed to be used with start is "all", or integars. Check args'
+                'Incorrect input for -s | --start - only string allowed to be used with start is '
+                '"all", or integars. Check args'
             )
 
     # Sense check args.end and ensure 2nd arg is an int
@@ -150,8 +154,10 @@ def normal_search(file_list: Generator, args, checkFirst: int = 0, checkLast: in
                         new_index = new_str.index(args.end[0], new_index + 1)
                     new_str = new_str[: new_index + length_end]
                 start_end.append(new_str[checkFirst:checkLast])
-                # ValueError occurs when the end string does not match, so we want to ignore those lines, hence pass.
-                # ValueError will probably occur also if you want an instance number from the start search, which does not exist,
+                # ValueError occurs when the end string does not match, so we want to ignore
+                # those lines, hence pass.
+                # ValueError will probably occur also if you want an instance number from the start
+                # search, which does not exist,
                 # so we would want to pass those as well.
             except ValueError:
                 pass

@@ -4,7 +4,9 @@ rygex - Python string and regex search
 
 SYNOPSIS
 ========
-./rygex.py [-s keyword/character [position]] | [-p regex [position|all]] [-e keyword/character position] [-i] [-l int|$|$-int|int-int] [-of] [-ol] [-f /path/to/file]
+./rygex.py [-s keyword/character [position]] | [-p regex [position|all]]
+           [-e keyword/character position] [-i] [-l int|$|$-int|int-int] [-of] [-ol]
+           [-f /path/to/file]
 
 Author and Github
 =================
@@ -14,22 +16,31 @@ https://github.com/jonnypeace/rygex/blob/main/README.md
 
 Description
 ===========
-Python string and regex search made easy. Select characters/keywords from and to sections of a line, further enhance with python regex, and specific lines.
+Python string and regex search made easy. Select characters/keywords from and to sections of a line,
+further enhance with python regex, and specific lines.
 Can accept stdin from a pipe or using the -f|--file flag
 
 OPTIONS
 =======
--s  | --start       can be used standlone (without --pyreg) or with --pyreg. [keyword/character [position]]
--e  | --end         is optional. Provides an end to the line you are searching for. [keyword/character position]
--of | --omitfirst   is optional for deleting the first characters of your match. Only works with --start
+-s  | --start       can be used standlone (without --pyreg) or with --pyreg.
+                     [keyword/character [position]]
+-e  | --end         is optional. Provides an end to the line you are searching for.
+                     [keyword/character position]
+-of | --omitfirst   is optional for deleting the first characters of your match.
+                     Only works with --start
 -ol | --omitlast    is optional and same as --omitfirst. Only works with --end
--l  | --lines       is optional and to save piping using tail, head or sed. [int|$|$-int|int-int|int-$]
--p  | --pyreg       can be used standlone (without --start) or with --start. [regex [position|all]]
+-l  | --lines       is optional and to save piping using tail, head or sed.
+                     [int|$|$-int|int-int|int-$]
+-p  | --pyreg       can be used standlone (without --start) or with --start.
+                     [regex [position|all]]
 -i  | --insensitive When used, case insensitive search is used. No args required.
 -O  | --omitall     Optional, combination of -ol and -of
 -u  | --unique      Optional, filters out lines which are the same, no further args necessary
--S  | --sort        Optional, currently sorts, but no reverse option supported yet, no further args necessary.
--c  | --counts      Optional, counts the number of lines which are the same, no further args necessary. Created unique output.
+-S  | --sort        Optional, currently sorts, but no reverse option supported yet,
+                     no further args necessary.
+-c  | --counts      Optional, counts the number of lines which are the same,
+                     no further args necessary.
+                     Created unique output.
 -f  | --file        /path/to/file.
 
 Examples
@@ -37,7 +48,8 @@ Examples
  -s can be run with position being equal to all, to capture the start of the line
  ./rygex.py -s root all -f /etc/passwd                 ## output: root:x:0:0::/root:/bin/bash
  ./rygex.py -s root 1 -e \: 4 -f /etc/passwd           ## output: root:x:0:0:
- ./rygex.py -s CRON 1 -e \) 2 -f /var/log/syslog       ## Output: CRON[108490]: (root) CMD (command -v debian-sa1 > /dev/null && debian-sa1 1 1)
+ ./rygex.py -s CRON 1 -e \) 2 -f /var/log/syslog       ## Output: CRON[108490]: (root) CMD
+ ## (command -v debian-sa1 > /dev/null && debian-sa1 1 1)
  ./rygex.py -s jonny 2 -f /etc/passwd                  ## output: jonny:/bin/bash
 
  without -of -ol -O
@@ -100,7 +112,7 @@ def main_seq():
         else:
             pattern_search = regex.extract_fixed_spans(**rp)
 
-    multi = True if args.multi else False
+    multi = bool(args.multi)
 
     if args.fixed_string:
         if args.totalcounts:
@@ -159,7 +171,7 @@ def main_seq():
     if args.unique:
         pattern_search = list(dict.fromkeys(pattern_search))
     # sort search
-    if args.counts != True and args.sort:
+    if not args.counts and args.sort:
         test_re = re.compile(r"^[\d]{1,3}\.[\d]{1,3}\.[\d]{1,3}\.[\d]{1,3}$")
         test_ip = test_re.findall(pattern_search[0])
         if args.sort:
