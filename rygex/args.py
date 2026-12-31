@@ -32,24 +32,25 @@ class PythonArgs(NamedTuple):
     ``[pattern, optional index]`` lists. ``lines`` is an ``int`` or a
     ``slice`` produced by :func:`parse_slice`.
     """
-    start:        list[str] | None         = None
-    end:          list[str] | None         = None
-    fixed_string: str | None               = None
-    file:         Path | None              = None
-    insensitive:  bool                        = False
-    omitfirst:    int | None               = None
-    omitlast:     int | None               = None
-    omitall:      bool                        = False
-    pyreg:        list[str] | None         = None
-    rpyreg:       list[str] | None         = None
-    lines:        int | slice | None = None
-    sort:         bool                        = False
-    rev:          bool                        = False
-    unique:       bool                        = False
-    counts:       bool                        = False
-    totalcounts:  bool                        = False
-    multi:        int | None               = None
-    gen:          list[str] | None         = None
+
+    start: list[str] | None = None
+    end: list[str] | None = None
+    fixed_string: str | None = None
+    file: Path | None = None
+    insensitive: bool = False
+    omitfirst: int | None = None
+    omitlast: int | None = None
+    omitall: bool = False
+    pyreg: list[str] | None = None
+    rpyreg: list[str] | None = None
+    lines: int | slice | None = None
+    sort: bool = False
+    rev: bool = False
+    unique: bool = False
+    counts: bool = False
+    totalcounts: bool = False
+    multi: int | None = None
+    gen: list[str] | None = None
     # Note: we do NOT store “version” here, because we're using argparse’s built-in
     #       action="version" (which never puts a “version” attribute in the Namespace).
 
@@ -73,8 +74,8 @@ def parse_slice(s: str) -> int | slice:
         if len(parts) not in (2, 3):
             raise argparse.ArgumentTypeError(f"Invalid slice syntax: {s!r}")
         start = int(parts[0]) if parts[0] else None
-        stop  = int(parts[1]) if parts[1] else None
-        step  = int(parts[2]) if (len(parts) == 3 and parts[2]) else None
+        stop = int(parts[1]) if parts[1] else None
+        step = int(parts[2]) if (len(parts) == 3 and parts[2]) else None
         return slice(start, stop, step)
     try:
         return int(s)
@@ -94,7 +95,6 @@ class NoEllipsisFormatter(argparse.HelpFormatter):
         return super()._format_action_invocation(action)
 
 
-
 def get_args() -> PythonArgs:
     """Parse the command line into a :class:`PythonArgs`.
 
@@ -109,31 +109,28 @@ def get_args() -> PythonArgs:
     )
 
     pk.add_argument(
-        "-s", "--start",
+        "-s",
+        "--start",
         metavar=("TEXT", "INDEX"),
-        help=(
-            "Starting string search:  -s PATTERN [INDEX]  "
-            "(requires --end)."
-        ),
+        help=("Starting string search:  -s PATTERN [INDEX]  (requires --end)."),
         type=str,
         nargs="+",
         required=False,
     )
 
     pk.add_argument(
-        "-e", "--end",
+        "-e",
+        "--end",
         metavar=("TEXT", "INDEX"),
-        help=(
-            "End of string search:  -e PATTERN [INDEX]  "
-            "(requires --start)."
-        ),
+        help=("End of string search:  -e PATTERN [INDEX]  (requires --start)."),
         type=str,
         nargs="+",
         required=False,
     )
 
     pk.add_argument(
-        "-F", "--fixed-string",
+        "-F",
+        "--fixed-string",
         metavar="TEXT",
         help="Search and print lines containing exactly TEXT",
         type=str,
@@ -142,7 +139,8 @@ def get_args() -> PythonArgs:
     )
 
     pk.add_argument(
-        "-f", "--file",
+        "-f",
+        "--file",
         metavar="PATH/FILENAME",
         help="Filename to search through",
         type=Path,
@@ -150,14 +148,16 @@ def get_args() -> PythonArgs:
     )
 
     pk.add_argument(
-        "-i", "--insensitive",
+        "-i",
+        "--insensitive",
         help="Case-insensitive matching",
         action="store_true",
         required=False,
     )
 
     pk.add_argument(
-        "-of", "--omitfirst",
+        "-of",
+        "--omitfirst",
         metavar="INDEX",
         help="Remove INDEX chars from left side of --start match",
         type=int,
@@ -166,7 +166,8 @@ def get_args() -> PythonArgs:
     )
 
     pk.add_argument(
-        "-ol", "--omitlast",
+        "-ol",
+        "--omitlast",
         metavar="INDEX",
         help="Remove INDEX chars from right side of --end match",
         type=int,
@@ -175,14 +176,16 @@ def get_args() -> PythonArgs:
     )
 
     pk.add_argument(
-        "-O", "--omitall",
+        "-O",
+        "--omitall",
         help="Remove chars from both --start and --end matches",
         action="store_true",
         required=False,
     )
 
     pk.add_argument(
-        "-p", "--pyreg",
+        "-p",
+        "--pyreg",
         metavar=("PATTERN", "INDEX"),
         help="Python regex: PATTERN [INDEX]",
         type=str,
@@ -191,7 +194,8 @@ def get_args() -> PythonArgs:
     )
 
     pk.add_argument(
-        "-rp", "--rpyreg",
+        "-rp",
+        "--rpyreg",
         metavar=("PATTERN", "INDEX"),
         help="Reversed Python regex: PATTERN [INDEX]",
         type=str,
@@ -200,7 +204,8 @@ def get_args() -> PythonArgs:
     )
 
     pk.add_argument(
-        "-l", "--lines",
+        "-l",
+        "--lines",
         metavar="SLICE",
         help=(
             "Slice in the form start:stop[:step], e.g. ':10' for first 10, "
@@ -212,42 +217,48 @@ def get_args() -> PythonArgs:
     )
 
     pk.add_argument(
-        "-S", "--sort",
+        "-S",
+        "--sort",
         help="Sort the output (combine with --rev for reverse)",
         action="store_true",
         required=False,
     )
 
     pk.add_argument(
-        "-r", "--rev",
+        "-r",
+        "--rev",
         help="Reverse the sort order",
         action="store_true",
         required=False,
     )
 
     pk.add_argument(
-        "-u", "--unique",
+        "-u",
+        "--unique",
         help="Only show unique matches",
         action="store_true",
         required=False,
     )
 
     pk.add_argument(
-        "-c", "--counts",
+        "-c",
+        "--counts",
         help="Show match counts",
         action="store_true",
         required=False,
     )
 
     pk.add_argument(
-        "-t", "--totalcounts",
+        "-t",
+        "--totalcounts",
         help="Show total count of matches",
         action="store_true",
         required=False,
     )
 
     pk.add_argument(
-        "-m", "--multi",
+        "-m",
+        "--multi",
         metavar="CORES",
         nargs="?",
         type=int,
@@ -260,14 +271,16 @@ def get_args() -> PythonArgs:
     )
 
     pk.add_argument(
-        "-v", "--version",
+        "-v",
+        "--version",
         action="version",
         version=f"%(prog)s {__version__}",
         help="Show program’s version number and exit",
     )
 
     pk.add_argument(
-        "-g", "--gen",
+        "-g",
+        "--gen",
         metavar=("PATTERN", "INDEX"),
         help="Generator-based Python regex: PATTERN [INDEX] (optional)",
         type=str,

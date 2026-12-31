@@ -95,7 +95,6 @@ def main_seq():
             return format_counts(pattern_search_list, args)
 
     if args.start:
-
         if args.multi:
             pattern_search = regex.extract_fixed_spans_parallel(**rp)
         else:
@@ -105,30 +104,37 @@ def main_seq():
 
     if args.fixed_string:
         if args.totalcounts:
-            return regex.total_count_fixed_str(args.fixed_string, rp['file_path'], multi, rp['case_insensitive'])
+            return regex.total_count_fixed_str(
+                args.fixed_string, rp["file_path"], multi, rp["case_insensitive"]
+            )
         if args.multi:
             pattern_search = regex.extract_fixed_lines_parallel(
-                file_path=rp['file_path'],
+                file_path=rp["file_path"],
                 pattern=args.fixed_string,
-                case_insensitive=rp['case_insensitive']                
+                case_insensitive=rp["case_insensitive"],
             )
         else:
             pattern_search = regex.extract_fixed_lines(
-                file_path=rp['file_path'],
+                file_path=rp["file_path"],
                 pattern=args.fixed_string,
-                case_insensitive=rp['case_insensitive']
+                case_insensitive=rp["case_insensitive"],
             )
     if args.pyreg:
         if args.multi:
             import itertools
-            pattern_search = list(itertools.chain.from_iterable(multi_cpu(args=args, file_path=str(args.file), n_cores=args.multi)))
+
+            pattern_search = list(
+                itertools.chain.from_iterable(
+                    multi_cpu(args=args, file_path=str(args.file), n_cores=args.multi)
+                )
+            )
         else:
             pattern_search = rygex_mmap(args=args, file_path=args.file)
 
     if args.rpyreg:
         if len(args.rpyreg) > 1:
             cg_str: str = args.rpyreg[1]
-            cg_list = cg_str.split(' ')
+            cg_list = cg_str.split(" ")
             cg_list = [int(x) for x in cg_list]
         else:
             cg_list = None
@@ -137,30 +143,36 @@ def main_seq():
             return regex.total_count(args.rpyreg[0], str(args.file), multi)
 
         if args.multi:
-            pattern_search = regex.find_joined_matches_in_file_by_line_parallel(args.rpyreg[0], str(args.file), cg_list)
+            pattern_search = regex.find_joined_matches_in_file_by_line_parallel(
+                args.rpyreg[0], str(args.file), cg_list
+            )
         else:
-            pattern_search = regex.find_joined_matches_in_file(args.rpyreg[0], str(args.file), cg_list)
+            pattern_search = regex.find_joined_matches_in_file(
+                args.rpyreg[0], str(args.file), cg_list
+            )
 
     gc.collect()
     if not pattern_search:
-        print('No Pattern Found')
+        print("No Pattern Found")
         sys.exit(0)
     # unique search
     if args.unique:
         pattern_search = list(dict.fromkeys(pattern_search))
     # sort search
     if args.counts != True and args.sort:
-        test_re = re.compile(r'^[\d]{1,3}\.[\d]{1,3}\.[\d]{1,3}\.[\d]{1,3}$')
+        test_re = re.compile(r"^[\d]{1,3}\.[\d]{1,3}\.[\d]{1,3}\.[\d]{1,3}$")
         test_ip = test_re.findall(pattern_search[0])
         if args.sort:
             if test_ip:
                 import ipaddress
+
                 pattern_search.sort(key=ipaddress.IPv4Address)
             else:
                 pattern_search.sort()
         if args.rev:
             if test_ip:
                 import ipaddress
+
                 pattern_search.sort(key=ipaddress.IPv4Address, reverse=True)
             else:
                 pattern_search.sort(reverse=True)
@@ -196,6 +208,5 @@ def main():
         sys.exit(1)
 
 
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from rygex.args import PythonArgs
 
 
-def format_counts(counts: list[tuple[str,int]], args: PythonArgs) -> list[str]:
+def format_counts(counts: list[tuple[str, int]], args: PythonArgs) -> list[str]:
     """Format ``(key, count)`` pairs as aligned ``Line-Counts`` lines.
 
     ``--sort`` sorts ascending by count (in place); ``--sort --rev``
@@ -32,13 +32,14 @@ def format_counts(counts: list[tuple[str,int]], args: PythonArgs) -> list[str]:
 
     # Apply --lines filtering if requested
     if isinstance(args.lines, slice) or isinstance(args.lines, int):
-        counts = counts[args.lines] # type: ignore converted back to list below in case becomes tuple.
-    
+        counts = counts[args.lines]  # type: ignore converted back to list below in case becomes tuple.
+
     if not isinstance(counts, list):
         counts = [counts]
 
     # Format
     return [f"{k:{padding}}Line-Counts = {v}" for k, v in counts]
+
 
 def counter(pattern_search, args: PythonArgs):
     """Count identical captured-string tuples and format their totals.
@@ -50,12 +51,13 @@ def counter(pattern_search, args: PythonArgs):
     pattern_search_dict = Counter(pattern_search)
     pattern_search_list = []
     for grp_tuple, cnt in pattern_search_dict.items():
-        joined = ' '.join(grp_tuple)
+        joined = " ".join(grp_tuple)
         pattern_search_list.append((joined, cnt))
     if pattern_search_list:
         return format_counts(pattern_search_list, args=args)
     else:
-        return ['0']
+        return ["0"]
+
 
 def gen_keys(func: Callable, pattern: str, file: str, split_int: list[int], *args):
     """Yield a space-joined key for each match from ``func(pattern, file, *args)``.

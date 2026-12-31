@@ -22,7 +22,7 @@ def start_worker(args):
     return _chunk_worker(*args)
 
 
-def make_byte_ranges(filename: str, n_workers: int) -> list[tuple[int,int]]:
+def make_byte_ranges(filename: str, n_workers: int) -> list[tuple[int, int]]:
     """Return one half-open byte range per worker for a positive *n_workers*.
 
     Each internal boundary is moved forward to just after the next
@@ -71,10 +71,10 @@ def make_byte_ranges(filename: str, n_workers: int) -> list[tuple[int,int]]:
                 # Loop again until next newline or EOF
 
     # 3) Build the final (start, end) pairs
-    ranges: list[tuple[int,int]] = []
+    ranges: list[tuple[int, int]] = []
     for i in range(n_workers):
         s = aligned_bounds[i]
-        e = aligned_bounds[i+1]
+        e = aligned_bounds[i + 1]
         if s < e:
             ranges.append((s, e))
         else:
@@ -94,12 +94,13 @@ def parallel_bytewise_count(pattern: list[str], filename: str, n_workers: int = 
     boundaries.
     """
     specs = []
-    for (start, end) in make_byte_ranges(filename, n_workers):
+    for start, end in make_byte_ranges(filename, n_workers):
         specs.append((pattern, filename, start, end))
     final = Counter()
     # ProcessPoolExecutor: the Rust calls hold the GIL, so threads
     # would serialise on it for this CPU-bound work.
     from concurrent.futures import ProcessPoolExecutor
+
     with ProcessPoolExecutor(max_workers=n_workers) as exe:
         for partial_dict in exe.map(start_worker, specs):
             final.update(partial_dict)

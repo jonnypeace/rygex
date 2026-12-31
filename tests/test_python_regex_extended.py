@@ -87,7 +87,7 @@ def test_rygex_search_multiple_patterns(capsys):
 # ----------------------------------------------------------------------
 # Tests for mmap_reader
 # ----------------------------------------------------------------------
-def test_mmap_reader_line_mode(tmp_path: Path = Path('tmp')):
+def test_mmap_reader_line_mode(tmp_path: Path = Path("tmp")):
     """Test mmap_reader in line mode."""
     # Create a temporary file with some content
     tmp_path.mkdir(exist_ok=True)
@@ -100,7 +100,7 @@ def test_mmap_reader_line_mode(tmp_path: Path = Path('tmp')):
     assert any(b"123" in line_tuple[0] for line_tuple in matches)
 
 
-def test_mmap_reader_match_mode(tmp_path: Path = Path('tmp')):
+def test_mmap_reader_match_mode(tmp_path: Path = Path("tmp")):
     """Test mmap_reader in match mode."""
     tmp_path.mkdir(exist_ok=True)
     file_path = tmp_path / "sample2.txt"
@@ -182,20 +182,19 @@ def test_multi_cpu_sanity(tmp_path: Path):
     # 2. Create test data
     file_path = tmp_path / "small.txt"
     file_path.write_text("line1\nline2\nline3")
-    
+
     # 3. Define arguments
     args = PythonArgs(pyreg=["line"], insensitive=False)
 
     # 4. Execute and assert on the result
     # We assert that the result has exactly 3 items (the 3 lines in the file)
     results = list(multi_cpu(args=args, file_path=str(file_path), n_cores=1, chunk_size=10))
-    
+
     assert len(results) == 3, f"Expected 3 results, got {len(results)}"
-    
+
     # Optional: Verify content
     assert ["line1"] in results
     assert ["line3"] in results
-
 
 
 # ----------------------------------------------------------------------
@@ -304,7 +303,9 @@ def test_mmap_reader_empty_file(tmp_path: Path):
     file_path.write_text("")
     # mmap_reader raises ValueError for empty files
     with pytest.raises(ValueError):
-        reader = mmap_reader(str(file_path), regex_pattern=r"test", criteria="line", insensitive=False)
+        reader = mmap_reader(
+            str(file_path), regex_pattern=r"test", criteria="line", insensitive=False
+        )
         list(reader)
 
 
@@ -396,10 +397,10 @@ def test_rygex_parser_multiple_patterns_with_groups():
 def test_reader_args_parser():
     """Test reader_args_parser function."""
     from rygex.python_regex import reader_args_parser
-    
+
     args = PythonArgs(pyreg=["test"], insensitive=False)
     result = reader_args_parser("test.txt", args)
-    
+
     assert result["file_path"] == "test.txt"
     assert result["regex_pattern"] == "test"
     assert result["criteria"] == "match"
@@ -409,10 +410,10 @@ def test_reader_args_parser():
 def test_reader_args_parser_insensitive():
     """Test reader_args_parser with insensitive flag."""
     from rygex.python_regex import reader_args_parser
-    
+
     args = PythonArgs(pyreg=["test"], insensitive=True)
     result = reader_args_parser("test.txt", args)
-    
+
     assert result["insensitive"] == True
 
 
@@ -422,14 +423,14 @@ def test_reader_args_parser_insensitive():
 def test_rygex_mmap_line_mode(tmp_path: Path):
     """Test rygex_mmap in line mode."""
     from rygex.python_regex import rygex_mmap
-    
+
     tmp_path.mkdir(exist_ok=True)
     file_path = tmp_path / "mmap_test.txt"
     file_path.write_text("line1\nline2 with 123\nline3")
-    
+
     args = PythonArgs(pyreg=["\\d+"], insensitive=False)
     result = rygex_mmap(args, str(file_path))
-    
+
     # rygex_mmap returns full lines that contain matches
     assert any("123" in line for line in result)
 
@@ -437,16 +438,16 @@ def test_rygex_mmap_line_mode(tmp_path: Path):
 def test_rygex_mmap_match_mode(tmp_path: Path):
     """Test rygex_mmap in match mode with capture groups."""
     from rygex.python_regex import rygex_mmap
-    
+
     tmp_path.mkdir(exist_ok=True)
     file_path = tmp_path / "mmap_test2.txt"
     # Use content that matches the pattern: two numbers with a space between
     file_path.write_text("abc 123 456 ghi")
-    
+
     # Pattern with two capture groups separated by space
     args = PythonArgs(pyreg=["(\\d+) (\\d+)"], insensitive=False)
     result = rygex_mmap(args, str(file_path))
-    
+
     # For single pattern with capture groups, returns full line containing match
     assert any("123" in line and "456" in line for line in result)
 
@@ -457,13 +458,13 @@ def test_rygex_mmap_match_mode(tmp_path: Path):
 def test_chunked_line_reader_basic(tmp_path: Path):
     """Test chunked_line_reader basic functionality."""
     from rygex.python_regex import chunked_line_reader
-    
+
     tmp_path.mkdir(exist_ok=True)
     file_path = tmp_path / "chunk_test.txt"
     file_path.write_text("line1\nline2\nline3\nline4\nline5")
-    
+
     chunks = list(chunked_line_reader(chunk_size=2, file_path=str(file_path)))
-    
+
     assert len(chunks) == 3  # 2 + 2 + 1 lines
     assert chunks[0] == ["line1", "line2"]
     assert chunks[1] == ["line3", "line4"]
@@ -475,10 +476,11 @@ def test_chunked_line_reader_single_chunk():
     import io
 
     from rygex.python_regex import chunked_line_reader
+
     stdin = io.StringIO("line1\nline2")
-    
+
     chunks = list(chunked_line_reader(chunk_size=10, stdin=stdin))
-    
+
     assert len(chunks) == 1
     assert chunks[0] == ["line1", "line2"]
 
@@ -486,13 +488,13 @@ def test_chunked_line_reader_single_chunk():
 def test_chunked_line_reader_empty_file(tmp_path: Path):
     """Test chunked_line_reader with empty file."""
     from rygex.python_regex import chunked_line_reader
-    
+
     tmp_path.mkdir(exist_ok=True)
     file_path = tmp_path / "empty_chunk.txt"
     file_path.write_text("")
-    
+
     chunks = list(chunked_line_reader(chunk_size=10, file_path=str(file_path)))
-    
+
     assert len(chunks) == 0
 
 
@@ -504,11 +506,12 @@ def test_compute_byte_ranges():
     import tempfile
 
     from rygex.python_regex import _compute_byte_ranges
-    with tempfile.NamedTemporaryFile(mode='w', delete=False) as f:
+
+    with tempfile.NamedTemporaryFile(mode="w", delete=False) as f:
         f.write("line1\nline2\nline3\nline4\nline5")
         f.flush()
         ranges = _compute_byte_ranges(f.name, chunk_size_bytes=10)
-    
+
     # Should have multiple ranges
     assert len(ranges) >= 1
     # Each range should be a tuple of two integers
@@ -524,14 +527,14 @@ def test_compute_byte_ranges():
 def test_multi_cpu_with_file(tmp_path: Path):
     """Test multi_cpu with a file input."""
     from rygex.python_regex import multi_cpu
-    
+
     tmp_path.mkdir(exist_ok=True)
     file_path = tmp_path / "multi_test.txt"
     file_path.write_text("line1\nline2\nline3\nline4\nline5")
-    
+
     args = PythonArgs(pyreg=["line"], insensitive=False)
     results = list(multi_cpu(args=args, file_path=str(file_path), n_cores=2, chunk_size=10))
-    
+
     # Should have results from all lines
     all_results = [item for sublist in results for item in sublist]
     assert len(all_results) == 5
@@ -540,14 +543,14 @@ def test_multi_cpu_with_file(tmp_path: Path):
 def test_multi_cpu_with_small_file(tmp_path: Path):
     """Test multi_cpu with a small file."""
     from rygex.python_regex import multi_cpu
-    
+
     tmp_path.mkdir(exist_ok=True)
     file_path = tmp_path / "small_multi.txt"
     file_path.write_text("test1\ntest2")
-    
+
     args = PythonArgs(pyreg=["test"], insensitive=False)
     results = list(multi_cpu(args=args, file_path=str(file_path), n_cores=1, chunk_size_bytes=10))
-    
+
     all_results = [item for sublist in results for item in sublist]
     assert len(all_results) == 2
 
