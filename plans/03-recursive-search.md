@@ -1,6 +1,6 @@
 # Plan 3 — Recursive directory search (`grep -rn` style)
 
-Goal: `rygex -p|-rp|-g PATTERN -R -f <dir>` searches every file under a
+Goal: `rygex -p|-rp|-g PATTERN -R <dir>` searches every file under a
 directory. `-p`/`-rp` prefix hits with their path; `-g` produces global
 counts. No code action yet — this records the options considered and the
 recommended path, for implementation as `pi/` tasks.
@@ -94,15 +94,13 @@ walk-bound, extract the Rust walk then.
 
 ### CLI
 
-- `-R` / `--recursive` (not `-r`: `--rev`). With `-R`, `-f` takes a
-  **directory** (validation: `is_dir()` when `-R`, `is_file()`
-  otherwise). `rygex -rp '\w+@\w+' -R -f .`
-  Alternative considered: `-d/--dir` implying recursion. `-R`+`-f`
-  is the smaller diff and keeps one source flag; switch to `-d`
-  only if multiple roots are wanted (v2).
+- `-R DIR` / `--recursive DIR` (not `-r`: `--rev`). `DIR` is a required
+  directory argument, validated with `is_dir()`. `-f/--file` remains the
+  single-file source and cannot be combined with `-R`.
+  `rygex -rp '\w+@\w+' -R .`
 - `--exclude GLOB` (repeatable). This is a shell-style `fnmatch` glob,
   not a regex, applied to each component of the path relative to the
-  `-f` root, including directory names. For example, `--exclude '*.pyc'`
+  `-R` root, including directory names. For example, `--exclude '*.pyc'`
   excludes matching filenames, and `--exclude '.git'` prunes any `.git`
   directory. Patterns are matched per component, not against the whole
   relative path. Dotfiles have no special handling: hidden files and
@@ -128,7 +126,7 @@ walk-bound, extract the Rust walk then.
 ### Output
 
 - `-p` / `-rp`: each result prefixed `relative/path:` (path
-  relative to the `-f` root, like `grep -rn` without `-n`).
+  relative to the `-R` root, like `grep -rn` without `-n`).
   Post-processing (unique/sort/counts/total/lines) applies once
   to the combined, prefixed list.
 - `-g`: global `Counter` → existing `format_counts()`; no prefix.
@@ -150,13 +148,15 @@ walk-bound, extract the Rust walk then.
 ## Implementation phases
 
 1. **Discovery + validation** (`pi/recursive-walk`): `PythonArgs`
-   gains `recursive: bool`, `exclude: tuple[str, ...]` (and
-   `max_depth` if taken); `args.py` adds `-R/--recursive`,
-   `--exclude`; `sense_check` branches on `is_dir`/`is_file`,
-   rejects `-R` with stdin, rejects `-R` with `-s`/`-F` in v1.
-   `rygex/recursive.py`: `iter_files(root, excludes, max_depth)`
-   with the filtering above; unit tests on a `tmp_path` tree
-   (nested dirs, dotfiles/`.git`, symlink, empty, binary, excluded glob).
+   gains `recursive: Path | None`, `exclude: tuple[str, ...]` (and
+   `max_depth` if taken); `args.py` adds `-R/--recursive DIR` with a
+   required directory value, plus `--exclude`; `sense_check` validates
+   `args.recursive.is_dir()` when supplied and `args.file.is_file()` for
+   single-file mode, rejects `-R` with `-f` or stdin, and rejects `-R`
+   with `-s`/`-F` in v1. `rygex/recursive.py`: `iter_files(root, excludes,
+   max_depth)`, using `args.recursive` as the root, with the filtering
+   above; unit tests on a `tmp_path` tree (nested dirs, dotfiles/`.git`,
+   symlink, empty, binary, excluded glob).
 2. **Engines, sequential** (`pi/recursive-engines`): dispatch in
    `main_seq()` — when `args.recursive`, loop `iter_files` and
    aggregate per engine as above (`-g` early-return path merged
@@ -170,7 +170,9 @@ walk-bound, extract the Rust walk then.
 
 ## Decisions (confirmed)
 
-1. Use `-R` with `-f <dir>`; no separate `-d` flag in v1.
+1. Use `-R <dir>` with a required directory argument; `-f` remains
+   single-file and cannot be combined with `-R`. No separate `-d` flag
+   in v1.
 2. `-g` uses one global `Counter` across the tree and prints counts
    without path prefixes.
 3. `--exclude` uses shell-style `fnmatch` globs against each path
