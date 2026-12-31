@@ -1,9 +1,11 @@
 import os
-from typing import List, Tuple
 from collections import Counter
+
 import rygex_ext as regex
 from rygex.utils import getting_slice
+
 from .formatting import gen_keys
+
 
 def _chunk_worker(pattern: list[str], filename: str, start: int, end: int) -> dict[str, int]:
     """Return match counts for the half-open byte range ``[start, end)``."""
@@ -20,7 +22,7 @@ def start_worker(args):
     return _chunk_worker(*args)
 
 
-def make_byte_ranges(filename: str, n_workers: int) -> List[tuple[int,int]]:
+def make_byte_ranges(filename: str, n_workers: int) -> list[tuple[int,int]]:
     """Return one half-open byte range per worker for a positive *n_workers*.
 
     Each internal boundary is moved forward to just after the next
@@ -69,7 +71,7 @@ def make_byte_ranges(filename: str, n_workers: int) -> List[tuple[int,int]]:
                 # Loop again until next newline or EOF
 
     # 3) Build the final (start, end) pairs
-    ranges: List[Tuple[int,int]] = []
+    ranges: list[tuple[int,int]] = []
     for i in range(n_workers):
         s = aligned_bounds[i]
         e = aligned_bounds[i+1]

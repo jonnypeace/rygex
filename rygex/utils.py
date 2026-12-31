@@ -1,5 +1,6 @@
 import sys
 
+
 def print_err(msg):
     """Print *msg* in red to stderr and exit with status 1."""
     colours = {'fail': '\033[91m', 'end': '\033[0m'}

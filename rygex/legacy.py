@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 
-from typing import Generator
-from .utils import print_err
+from collections.abc import Generator
 
+from .utils import print_err
 
 # Old code to get these functions started
 # Getting input from file or piped input

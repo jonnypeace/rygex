@@ -1,9 +1,9 @@
 """Unit tests for rygex/python_regex.py"""
 
 import re
-import pytest
-from rygex.python_regex import grouped_iter, rygex_search, mmap_reader
+
 from rygex.args import PythonArgs
+from rygex.python_regex import grouped_iter, mmap_reader, rygex_search
 
 
 def test_grouped_iter_basic():

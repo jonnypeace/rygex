@@ -3,7 +3,7 @@ import os
 import re as _re
 from importlib import metadata as _metadata
 from pathlib import Path
-from typing import Optional, Union, NamedTuple
+from typing import NamedTuple
 
 
 def _get_version() -> str:
@@ -16,7 +16,7 @@ def _get_version() -> str:
         return _metadata.version("rygex")
     except _metadata.PackageNotFoundError:
         cargo = Path(__file__).resolve().parent.parent / "Cargo.toml"
-        match = _re.search(r'^version\s*=\s*"([^"]+)"', cargo.read_text(), _re.M)
+        match = _re.search(r'^version\s*=\s*"([^"]+)"', cargo.read_text(), _re.MULTILINE)
         return match.group(1) if match else "unknown"
 
 
@@ -32,29 +32,29 @@ class PythonArgs(NamedTuple):
     ``[pattern, optional index]`` lists. ``lines`` is an ``int`` or a
     ``slice`` produced by :func:`parse_slice`.
     """
-    start:        Optional[list[str]]         = None
-    end:          Optional[list[str]]         = None
-    fixed_string: Optional[str]               = None
-    file:         Optional[Path]              = None
+    start:        list[str] | None         = None
+    end:          list[str] | None         = None
+    fixed_string: str | None               = None
+    file:         Path | None              = None
     insensitive:  bool                        = False
-    omitfirst:    Optional[int]               = None
-    omitlast:     Optional[int]               = None
+    omitfirst:    int | None               = None
+    omitlast:     int | None               = None
     omitall:      bool                        = False
-    pyreg:        Optional[list[str]]         = None
-    rpyreg:       Optional[list[str]]         = None
-    lines:        Optional[Union[int, slice]] = None
+    pyreg:        list[str] | None         = None
+    rpyreg:       list[str] | None         = None
+    lines:        int | slice | None = None
     sort:         bool                        = False
     rev:          bool                        = False
     unique:       bool                        = False
     counts:       bool                        = False
     totalcounts:  bool                        = False
-    multi:        Optional[int]               = None
-    gen:          Optional[list[str]]         = None
+    multi:        int | None               = None
+    gen:          list[str] | None         = None
     # Note: we do NOT store “version” here, because we're using argparse’s built-in
     #       action="version" (which never puts a “version” attribute in the Namespace).
 
 
-def parse_slice(s: str) -> Union[int, slice]:
+def parse_slice(s: str) -> int | slice:
     """Parse a ``--lines`` value as an integer index or a Python slice.
 
     Omitted slice components default to ``None``. Excess colons or a

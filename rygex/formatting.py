@@ -1,6 +1,8 @@
-from typing import Callable
 from collections import Counter
+from collections.abc import Callable
+
 from rygex.args import PythonArgs
+
 
 def format_counts(counts: list[tuple[str,int]], args: PythonArgs) -> list[str]:
     """Format ``(key, count)`` pairs as aligned ``Line-Counts`` lines.

@@ -1,20 +1,21 @@
 """Extended unit tests for rygex/python_regex.py"""
 
 import re
-import pytest
 from pathlib import Path
+
+import pytest
+
+from rygex.args import PythonArgs
 
 # Import the functions and classes we want to test
 from rygex.python_regex import (
-    grouped_iter,
-    rygex_search,
-    mmap_reader,
     ParserPyReg,
+    grouped_iter,
+    mmap_reader,
+    multi_cpu,
     rygex_parser,
+    rygex_search,
 )
-from rygex.args import PythonArgs
-from rygex.python_regex import multi_cpu
-
 
 
 # ----------------------------------------------------------------------
@@ -471,9 +472,9 @@ def test_chunked_line_reader_basic(tmp_path: Path):
 
 def test_chunked_line_reader_single_chunk():
     """Test chunked_line_reader with chunk_size larger than file."""
-    from rygex.python_regex import chunked_line_reader
-    
     import io
+
+    from rygex.python_regex import chunked_line_reader
     stdin = io.StringIO("line1\nline2")
     
     chunks = list(chunked_line_reader(chunk_size=10, stdin=stdin))
@@ -500,9 +501,9 @@ def test_chunked_line_reader_empty_file(tmp_path: Path):
 # ----------------------------------------------------------------------
 def test_compute_byte_ranges():
     """Test _compute_byte_ranges function."""
-    from rygex.python_regex import _compute_byte_ranges
-    
     import tempfile
+
+    from rygex.python_regex import _compute_byte_ranges
     with tempfile.NamedTemporaryFile(mode='w', delete=False) as f:
         f.write("line1\nline2\nline3\nline4\nline5")
         f.flush()

@@ -1,6 +1,7 @@
 from rygex.args import PythonArgs
 from rygex.models import RustParsed, new_rustparsed
 
+
 def rust_args_parser(args: PythonArgs) -> dict:
     """Translate CLI options into keyword arguments for the Rust searches.
 

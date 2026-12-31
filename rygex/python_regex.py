@@ -1,11 +1,18 @@
-from typing import Iterable, Literal, TypedDict, Any, Generator
-import mmap, os, math, sys, gc
-from pathlib import Path
-from rygex.args import PythonArgs
-from functools import partial
-from rygex.utils import getting_slice, print_err
+import gc
+import math
+import mmap
+import os
+import sys
+from collections.abc import Generator, Iterable
 from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
+from typing import Any, Literal, TypedDict
+
 import rygex_ext as rx
+from rygex.args import PythonArgs
+from rygex.utils import getting_slice, print_err
+
 
 def grouped_iter(file_data: Iterable[str],test_reg: rx.PyPattern, int_list: list):
     """Return one space-joined selection per matching input line.
@@ -228,7 +235,7 @@ def chunked_line_reader(
     the caller's text stream and leaves it open. Raises
     :class:`ValueError` if neither is supplied.
     """
-    source = open(file_path, 'r') if file_path else stdin
+    source = open(file_path) if file_path else stdin
     if source is None:
         raise ValueError("Need a valid file_path or piped stdin")
     try:
@@ -266,7 +273,7 @@ def multi_cpu(
     # ProcessPoolExecutor (not threads): the Rust calls hold the GIL
     # (no allow_threads/detach in src/lib.rs) and the mmap worker
     # relies on per-worker initializer state.
-    from concurrent.futures import as_completed, ProcessPoolExecutor
+    from concurrent.futures import ProcessPoolExecutor, as_completed
     # n_cores = n_cores or os.cpu_count() or 1
     use_mmap = bool(file_path and Path(file_path).is_file())
 

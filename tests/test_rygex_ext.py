@@ -1,13 +1,12 @@
 """Unit tests for rygex_ext functions used in cli.py"""
 
-import pytest
-import tempfile
 import os
-from pathlib import Path
+import tempfile
+
+import pytest
 
 # Import the rygex_ext module (Rust extension)
 import rygex_ext as regex
-
 
 # ----------------------------------------------------------------------
 # Tests for extract_fixed_spans
@@ -732,10 +731,9 @@ def test_bytes_pattern_count_and_is_match():
 def test_bytes_finditer_on_mmap(tmp_path):
     path = tmp_path / 'sample.txt'
     path.write_bytes(b'line1\nline2 42\nline3 99 end\n')
-    with open(path, 'rb') as fh:
-        with _mmap.mmap(fh.fileno(), 0, access=_mmap.ACCESS_READ) as mm:
-            p = regex.compile_bytes(rb'\d+')
-            results = [(m.start(), m.end(), m.group(0)) for m in p.finditer(mm)]
+    with open(path, 'rb') as fh, _mmap.mmap(fh.fileno(), 0, access=_mmap.ACCESS_READ) as mm:
+        p = regex.compile_bytes(rb'\d+')
+        results = [(m.start(), m.end(), m.group(0)) for m in p.finditer(mm)]
     assert results == [
         (4, 5, b'1'), (10, 11, b'2'), (12, 14, b'42'),
         (19, 20, b'3'), (21, 23, b'99'),
@@ -746,16 +744,15 @@ def test_bytes_finditer_on_mmap_ignorecase(tmp_path):
     """mmap_reader-style line scan using rfind on the mmap."""
     path = tmp_path / 'sample.txt'
     path.write_bytes(b'Hello\nworld ORDER 42\nbye\n')
-    with open(path, 'rb') as fh:
-        with _mmap.mmap(fh.fileno(), 0, access=_mmap.ACCESS_READ) as mm:
-            p = regex.compile_bytes(rb'order', regex.IGNORECASE)
-            yielded = []
-            for m in p.finditer(mm):
-                start = max(0, mm.rfind(b'\n', 0, m.start()) + 1)
-                end = mm.find(b'\n', m.end())
-                if end == -1:
-                    end = len(mm)
-                yielded.append(mm[start:end])
+    with open(path, 'rb') as fh, _mmap.mmap(fh.fileno(), 0, access=_mmap.ACCESS_READ) as mm:
+        p = regex.compile_bytes(rb'order', regex.IGNORECASE)
+        yielded = []
+        for m in p.finditer(mm):
+            start = max(0, mm.rfind(b'\n', 0, m.start()) + 1)
+            end = mm.find(b'\n', m.end())
+            if end == -1:
+                end = len(mm)
+            yielded.append(mm[start:end])
     assert yielded == [b'world ORDER 42']
 
 
@@ -763,10 +760,9 @@ def test_bytes_finditer_outlives_mmap(tmp_path):
     """Match objects are owned; safe to use after the mmap closes."""
     path = tmp_path / 'sample.txt'
     path.write_bytes(b'foo=1 bar=22')
-    with open(path, 'rb') as fh:
-        with _mmap.mmap(fh.fileno(), 0, access=_mmap.ACCESS_READ) as mm:
-            p = regex.compile_bytes(rb'(\w+)=(\d+)')
-            matches = list(p.finditer(mm))
+    with open(path, 'rb') as fh, _mmap.mmap(fh.fileno(), 0, access=_mmap.ACCESS_READ) as mm:
+        p = regex.compile_bytes(rb'(\w+)=(\d+)')
+        matches = list(p.finditer(mm))
     # After mm.close(): captured bytes are still valid because they're owned.
     assert [(m.group(1), m.group(2)) for m in matches] == [(b'foo', b'1'), (b'bar', b'22')]
 

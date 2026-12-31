@@ -277,10 +277,10 @@ def test_non_ascii_spans_are_char_indices():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("pattern,string,flags", [
-    (r"abc", "ABC", re.I),
-    (r"^b", "a\nb", re.M),
-    (r"a.b", "a\nb", re.S),
-    (r"abc", "ABC", re.I | re.M | re.S),
+    (r"abc", "ABC", re.IGNORECASE),
+    (r"^b", "a\nb", re.MULTILINE),
+    (r"a.b", "a\nb", re.DOTALL),
+    (r"abc", "ABC", re.IGNORECASE | re.MULTILINE | re.DOTALL),
 ])
 def test_flags_equiv(pattern, string, flags):
     re_m = re.compile(pattern, flags).search(string)
@@ -304,7 +304,7 @@ def test_pattern_attributes():
     assert p.is_match("1a")
     assert p.count("1a 2b") == 2
     # re.Pattern.groupindex is a property; rygex exposes it as a method.
-    assert re.compile(r"(?P<x>\d)(?P<y>\w)", re.I).groupindex == p.groupindex()
+    assert re.compile(r"(?P<x>\d)(?P<y>\w)", re.IGNORECASE).groupindex == p.groupindex()
 
 
 # ---------------------------------------------------------------------------

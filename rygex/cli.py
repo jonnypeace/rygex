@@ -54,17 +54,20 @@ Examples
 ./rygex.py -p 'SRC=(\d+\.\d+\.\d+\.\d+)\s+DST=123.12.123.12' -f ufw.test
 """
 
-import re, sys, gc
-from typing import Generator
-import rygex_ext as regex
+import gc
+import re
+import sys
 from collections import Counter
+from collections.abc import Generator
+
+import rygex_ext as regex
 from rygex.args import get_args
-from rygex.python_regex import multi_cpu, rygex_mmap
-from rygex.utils import getting_slice
-from rygex.validation import sense_check
 from rygex.converters import rust_args_parser
 from rygex.formatting import format_counts, gen_keys
 from rygex.parallel import parallel_bytewise_count
+from rygex.python_regex import multi_cpu, rygex_mmap
+from rygex.utils import getting_slice
+from rygex.validation import sense_check
 
 
 def main_seq():

@@ -1,6 +1,7 @@
 from rygex.args import PythonArgs
 from rygex.utils import print_err
 
+
 def sense_check(args: PythonArgs, argTty: bool=False):
     """Validate *args* before a search runs.
 
