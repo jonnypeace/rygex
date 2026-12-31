@@ -7,14 +7,23 @@ from collections.abc import Callable, Generator, Iterable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, Protocol, TypedDict
 
 import rygex_ext as rx
 from rygex.args import PythonArgs
 from rygex.utils import getting_slice, print_err
 
 
-def grouped_iter(file_data: Iterable[str], test_reg: rx.PyPattern, int_list: list):
+class _FindallPattern(Protocol):
+    """Any compiled pattern with a ``findall`` method (``re`` or ``rx``)."""
+
+    @property
+    def pattern(self) -> str: ...
+
+    def findall(self, string: str, *args: Any, **kwargs: Any) -> list[Any]: ...
+
+
+def grouped_iter(file_data: Iterable[str], test_reg: _FindallPattern, int_list: list):
     """Return one space-joined selection per matching input line.
 
     With multiple capture groups, select from the first match on each
@@ -117,7 +126,7 @@ def mmap_reader(
 class ParserPyReg:
     """Compiled state for one ``--pyreg`` search."""
 
-    test_reg: rx.PyPattern
+    test_reg: _FindallPattern
     pygen_length: int
     group_num: int
     split_int: list[int]
