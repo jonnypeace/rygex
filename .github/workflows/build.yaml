@@ -52,7 +52,7 @@ jobs:
       - name: Install dev dependencies
         run: uv sync --group dev
       - name: Lint and type-check
-        run: uv run ruff check rygex/ tests/ && uv run ty check rygex/
+        run: uv run ruff check rygex/ tests/ && uv run ty check rygex/ tests/
       - name: Run tests
         run: uv run pytest -q
 
