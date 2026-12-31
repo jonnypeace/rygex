@@ -46,7 +46,7 @@ def lower_search(file_list: Generator, args, checkFirst: int = 0, checkLast: int
             iter_start = int(args.start[1])
         except ValueError:
             print_err(
-                'Incorrect input for -s | --start - only string allowed to be used with start is '
+                "Incorrect input for -s | --start - only string allowed to be used with start is "
                 '"all", or integars. Check args'
             )
 
@@ -120,7 +120,7 @@ def normal_search(file_list: Generator, args, checkFirst: int = 0, checkLast: in
             iter_start = int(args.start[1])
         except ValueError:
             print_err(
-                'Incorrect input for -s | --start - only string allowed to be used with start is '
+                "Incorrect input for -s | --start - only string allowed to be used with start is "
                 '"all", or integars. Check args'
             )
 

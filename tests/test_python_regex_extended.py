@@ -61,8 +61,6 @@ def test_rygex_search_simple(capsys):
     assert "another line without test" not in result
 
     # Verify that something was printed (capsys captures stdout)
-    captured = capsys.readouterr()
-    assert True  # nothing printed; placeholder check
 
 
 def test_rygex_search_case_insensitive(capsys):

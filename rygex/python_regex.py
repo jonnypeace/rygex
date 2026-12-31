@@ -86,30 +86,30 @@ def mmap_reader(
         open(file_path, "rb", buffering=0) as file,
         mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mm,
     ):
-            # Compile the regex on the Rust side (regex::bytes::Regex). The
-            # mmap is borrowed in place via the buffer protocol -- no UTF-8
-            # decode, no copy of the file into a Python str.
-            pattern = (
-                rx.compile_bytes(regex_pattern.encode("utf-8"), rx.IGNORECASE)
-                if insensitive
-                else rx.compile_bytes(regex_pattern.encode("utf-8"))
-            )
-            # Search using the pattern, yielding match objects.
-            match criteria:
-                case "line":
-                    for match in pattern.finditer(mm):
-                        start = max(0, mm.rfind(b"\n", 0, match.start()) + 1)
-                        end = mm.find(b"\n", match.end())
-                        if end == -1:
-                            end = len(mm)  # Handle case where the match is in the last line
-                        # Append the whole line encoded as a tuple to match generator return type.
-                        yield (mm[start:end],)
-                case "match":
-                    for match in pattern.finditer(mm):
-                        yield match.groups()  # type: ignore  match.groups is tuple[bytes | None, ...] per the stub
+        # Compile the regex on the Rust side (regex::bytes::Regex). The
+        # mmap is borrowed in place via the buffer protocol -- no UTF-8
+        # decode, no copy of the file into a Python str.
+        pattern = (
+            rx.compile_bytes(regex_pattern.encode("utf-8"), rx.IGNORECASE)
+            if insensitive
+            else rx.compile_bytes(regex_pattern.encode("utf-8"))
+        )
+        # Search using the pattern, yielding match objects.
+        match criteria:
+            case "line":
+                for match in pattern.finditer(mm):
+                    start = max(0, mm.rfind(b"\n", 0, match.start()) + 1)
+                    end = mm.find(b"\n", match.end())
+                    if end == -1:
+                        end = len(mm)  # Handle case where the match is in the last line
+                    # Append the whole line encoded as a tuple to match generator return type.
+                    yield (mm[start:end],)
+            case "match":
+                for match in pattern.finditer(mm):
+                    yield match.groups()  # type: ignore  match.groups is tuple[bytes | None, ...] per the stub
 
-                case _:
-                    print_err("Internal error with criteria matching")
+            case _:
+                print_err("Internal error with criteria matching")
 
 
 @dataclass

@@ -35,8 +35,6 @@ def test_rygex_search_simple(capsys):
     assert "this is a test line" in result
     assert "another line without test" in result  # Both lines contain "test"
     # Capture output via capsys if needed
-    captured = capsys.readouterr()
-    assert True  # nothing printed; placeholder check
 
 
 def test_mmap_reader_line_mode(tmp_path):

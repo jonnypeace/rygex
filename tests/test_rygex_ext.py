@@ -654,6 +654,7 @@ def test_rust_regex_gen_no_matches():
 # memoryview, mmap) without a UTF-8 -> str decode.
 # ----------------------------------------------------------------------
 
+
 def test_compile_bytes_basic_attributes():
     """compile_bytes returns a PyBytesPattern with str-style attrs."""
     p = regex.compile_bytes(rb"(\w+)-(\d+)", regex.IGNORECASE)
