@@ -6,6 +6,7 @@ from rygex.utils import getting_slice
 from .formatting import gen_keys
 
 def _chunk_worker(pattern: list[str], filename: str, start: int, end: int) -> dict[str, int]:
+    """Return match counts for the half-open byte range ``[start, end)``."""
     c = Counter()
 
     split_int = getting_slice(pattern)
@@ -15,15 +16,17 @@ def _chunk_worker(pattern: list[str], filename: str, start: int, end: int) -> di
 
 
 def start_worker(args):
+    """Unpack a ``(pattern, filename, start, end)`` tuple and count it."""
     return _chunk_worker(*args)
 
 
 def make_byte_ranges(filename: str, n_workers: int) -> List[tuple[int,int]]:
-    """
-    Return a list of `n_workers` (start_byte, end_byte) pairs, covering
-    [0 .. file_size) without gaps or overlaps, each chunk beginning
-    immediately after a '\n' (except chunk 0 at byte 0) and ending
-    immediately after a '\n' (except the final chunk which ends at EOF).
+    """Return one half-open byte range per worker for a positive *n_workers*.
+
+    Each internal boundary is moved forward to just after the next
+    newline (or EOF), so the ranges cover the file without overlap.
+    Workers can receive empty ranges when several boundaries fall on
+    the same line.
     """
     total = os.path.getsize(filename)
     base, rem = divmod(total, n_workers)
@@ -80,10 +83,20 @@ def make_byte_ranges(filename: str, n_workers: int) -> List[tuple[int,int]]:
 
 
 def parallel_bytewise_count(pattern: list[str], filename: str, n_workers: int = 1) -> Counter:
+    """Count selected regex matches across a UTF-8 file using worker processes.
+
+    *pattern* is ``[regex, "index list"]``, e.g. ``["(a)(b)", "2 1"]``;
+    index 0 denotes the full match. Returns a :class:`Counter` keyed
+    by the selected values joined in the given order. Each worker
+    searches its range independently, so matches cannot span range
+    boundaries.
+    """
     specs = []
     for (start, end) in make_byte_ranges(filename, n_workers):
         specs.append((pattern, filename, start, end))
     final = Counter()
+    # ProcessPoolExecutor: the Rust calls hold the GIL, so threads
+    # would serialise on it for this CPU-bound work.
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(max_workers=n_workers) as exe:
         for partial_dict in exe.map(start_worker, specs):

@@ -1,13 +1,23 @@
 from typing import Iterable, Literal, TypedDict, Any, Generator
-import re, mmap, os, math, sys, gc
+import mmap, os, math, sys, gc
 from pathlib import Path
 from rygex.args import PythonArgs
 from functools import partial
 from rygex.utils import getting_slice, print_err
 from dataclasses import dataclass
+import rygex_ext as rx
 
+def grouped_iter(file_data: Iterable[str],test_reg: rx.PyPattern, int_list: list):
+    """Return one space-joined selection per matching input line.
 
-def grouped_iter(file_data: Iterable[str],test_reg: re.Pattern, int_list: list):
+    With multiple capture groups, select from the first match on each
+    line; with zero or one group, select from all matches. Positions
+    in *int_list* are one-based; ``0`` selects all values. Order is
+    preserved.
+
+    >>> grouped_iter(["x=12 y=34", "skip"], rx.compile(r"([a-z])=([0-9]+)"), [2])
+    ['12']
+    """
     temp_list: list = []
     for line in file_data:
         reg_match = test_reg.findall(line)
@@ -25,7 +35,13 @@ def grouped_iter(file_data: Iterable[str],test_reg: re.Pattern, int_list: list):
 
 
 def rygex_search(args: PythonArgs, func_search: Iterable[str] = None)-> list:
-    '''Python regex search using --pyreg, can be either case sensitive or insensitive'''
+    """Apply ``--pyreg`` to the supplied text lines.
+
+    A pattern alone returns each matching line once; with a second
+    argument, select values via :func:`grouped_iter` using
+    space-separated one-based positions. Case sensitivity follows
+    ``args.insensitive``.
+    """
     parsed = rygex_parser(args)
     match parsed.pygen_length:
         case 1: # defaults to printing full line if regular expression matches
@@ -46,12 +62,23 @@ def rygex_search(args: PythonArgs, func_search: Iterable[str] = None)-> list:
 
 def mmap_reader(file_path: str, regex_pattern: str,
                 criteria: Literal['line', 'match'], insensitive: bool = False) -> Generator[tuple[bytes], Any, Any]: # single threaded
+    """Yield one tuple per match in a non-empty memory-mapped file.
+
+    The pattern is compiled on the Rust side as bytes and matched
+    against the mmap in place, without decoding the file. With
+    ``'line'``, each tuple holds the enclosing line (without its
+    trailing LF), so a line may repeat. With ``'match'``, yield the
+    capture groups as bytes, ``None`` for unmatched groups; a
+    pattern without groups yields empty tuples.
+    """
 
     with open(file_path, 'rb', buffering=0) as file:
         with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mm:
-            # Compile the regular expression pattern
-            pattern = re.compile(regex_pattern.encode('utf-8'), re.IGNORECASE) if insensitive else re.compile(regex_pattern.encode('utf-8'))
-            # Search using the pattern, yielding match objects
+            # Compile the regex on the Rust side (regex::bytes::Regex). The
+            # mmap is borrowed in place via the buffer protocol -- no UTF-8
+            # decode, no copy of the file into a Python str.
+            pattern = rx.compile_bytes(regex_pattern.encode('utf-8'), rx.IGNORECASE) if insensitive else rx.compile_bytes(regex_pattern.encode('utf-8'))
+            # Search using the pattern, yielding match objects.
             match criteria:
                 case 'line':
                     for match in pattern.finditer(mm):
@@ -60,17 +87,18 @@ def mmap_reader(file_path: str, regex_pattern: str,
                         if end == -1:
                             end = len(mm)  # Handle case where the match is in the last line
                         # Append the whole line encoded as a tuple to match generator return type.
-                        yield mm[start:end], 
+                        yield mm[start:end],
                 case 'match':
                     for match in pattern.finditer(mm):
-                        yield match.groups() # type: ignore match.groups is returning tuple[bytes, Any]
-                
+                        yield match.groups()  # type: ignore  match.groups is tuple[bytes | None, ...] per the stub
+
                 case _:
                     print_err('Internal error with criteria matching')
 
 @dataclass
 class ParserPyReg:
-    test_reg: re.Pattern
+    """Compiled state for one ``--pyreg`` search."""
+    test_reg: rx.PyPattern
     pygen_length: int
     group_num: int
     split_int: list[int]
@@ -78,8 +106,20 @@ class ParserPyReg:
 
 
 def rygex_parser(args: PythonArgs):
+    """Compile ``args.pyreg`` with :func:`rygex_ext.compile`.
 
-    test_reg: re.Pattern = re.compile(args.pyreg[0], re.IGNORECASE) if args.insensitive else re.compile(args.pyreg[0])
+    Honours ``args.insensitive`` and parses the optional
+    space-separated positions. Prints ``No regex found`` and exits
+    with status 1 when ``args.pyreg`` is empty. Invalid patterns
+    raise the Rust ``ValueError``; invalid positions raise
+    :class:`ValueError`.
+    """
+
+    if args.pyreg:
+        test_reg: rx.PyPattern = rx.compile(args.pyreg[0], rx.IGNORECASE) if args.insensitive else rx.compile(args.pyreg[0])
+    else:
+        print('No regex found')
+        sys.exit(1)
     # Splitting the arg for capture groups into a list
     split_int = getting_slice(args.pyreg)
 
@@ -92,12 +132,14 @@ def rygex_parser(args: PythonArgs):
     )
 
 class ReaderArgs(TypedDict):
+    """Keyword arguments for :func:`mmap_reader` in capture-group mode."""
     file_path: str
     regex_pattern: str
     criteria: Literal['line', 'match']
     insensitive: bool
 
 def reader_args_parser(file_path, args: PythonArgs):
+    """Build :func:`mmap_reader` arguments in capture-group mode."""
     return ReaderArgs(
         file_path=file_path,
         regex_pattern=args.pyreg[0],
@@ -107,7 +149,13 @@ def reader_args_parser(file_path, args: PythonArgs):
 
 
 def rygex_mmap(args: PythonArgs, file_path): # single threaded
-    '''Python regex search using --pyreg, can be either case sensitive or insensitive'''
+    """Return one UTF-8 string per match in a non-empty memory-mapped file.
+
+    A pattern alone returns whole lines. With a second ``--pyreg``
+    argument, join the selected one-based capture groups in pattern
+    order, skipping unmatched groups; ``0`` selects all groups.
+    Invalid UTF-8 in selected bytes raises :class:`UnicodeDecodeError`.
+    """
     parsed = rygex_parser(args)
     reader_args: ReaderArgs = reader_args_parser(file_path, args)
     
@@ -138,16 +186,22 @@ def _init_worker(mmap_path: str):
     gc.disable()
 
 def _rygex_worker_lines(args: Any, lines: list[str]) -> list[Any]:
+    """Return the ``--pyreg`` results for a batch of decoded lines."""
     return rygex_search(args=args, func_search=lines)
 
 def _rygex_worker_range(args: Any, byte_range: tuple[int,int]) -> list[Any]:
+    """Search lines in a half-open byte range, ignoring invalid UTF-8."""
     start, end = byte_range
     chunk = _mm[start:end]
     lines = [ln.decode('utf8', 'ignore') for ln in chunk.splitlines()]
     return rygex_search(args=args, func_search=lines)
 
 def _compute_byte_ranges(file_path: str, chunk_size_bytes: int) -> list[tuple[int,int]]:
-    """Split the file into newline-aligned byte ranges ~chunk_size_bytes."""
+    """Split a non-empty file into half-open byte ranges ending at LF or EOF.
+
+    Each range extends from its target size through the next newline
+    so a worker can search complete lines.
+    """
     size = os.path.getsize(file_path)
     ranges: list[tuple[int,int]] = []
     with open(file_path, 'rb') as f, \
@@ -168,7 +222,12 @@ def chunked_line_reader(
     file_path: str | None = None,
     stdin=None
 ) -> Iterable[list[str]]:
-    """Yield lists of lines (decoded) from file_path or stdin."""
+    """Yield batches of up to *chunk_size* lines with trailing newlines removed.
+
+    Opens and closes *file_path* if supplied; otherwise reads from
+    the caller's text stream and leaves it open. Raises
+    :class:`ValueError` if neither is supplied.
+    """
     source = open(file_path, 'r') if file_path else stdin
     if source is None:
         raise ValueError("Need a valid file_path or piped stdin")
@@ -195,14 +254,19 @@ def multi_cpu(
     # for mmap reader
     chunk_size_bytes: int = 100 * 1024 * 1024
 ) -> Iterable[Any]:
-    """
-    Parallel regex over either:
-     - mmap-sliced byte-ranges if file_path is a real file
-     - or line-based chunks otherwise.
+    """Yield lists of ``--pyreg`` results as workers finish.
+
+    For a real file, search mmap-sliced byte ranges; otherwise use
+    batches of *chunk_size* lines. The target *chunk_size_bytes* is
+    recalculated from the file size and worker count, overriding the
+    supplied value. Results can arrive out of file order.
     """
     
     # importing here to shave off some mseconds from import time if multi not used
-    from concurrent.futures import ProcessPoolExecutor, as_completed
+    # ProcessPoolExecutor (not threads): the Rust calls hold the GIL
+    # (no allow_threads/detach in src/lib.rs) and the mmap worker
+    # relies on per-worker initializer state.
+    from concurrent.futures import as_completed, ProcessPoolExecutor
     # n_cores = n_cores or os.cpu_count() or 1
     use_mmap = bool(file_path and Path(file_path).is_file())
 

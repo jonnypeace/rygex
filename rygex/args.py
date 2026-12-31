@@ -1,16 +1,37 @@
 import argparse
-# import importlib.metadata
-# from dataclasses import dataclass
 import os
+import re as _re
+from importlib import metadata as _metadata
 from pathlib import Path
 from typing import Optional, Union, NamedTuple
-from .version import __version__
 
-# __version__ = importlib.metadata.version("rygex")
+
+def _get_version() -> str:
+    """Version from installed package metadata, falling back to Cargo.toml.
+
+    Cargo.toml is the single source of truth: maturin reads it
+    dynamically, and the installed distribution metadata carries it.
+    """
+    try:
+        return _metadata.version("rygex")
+    except _metadata.PackageNotFoundError:
+        cargo = Path(__file__).resolve().parent.parent / "Cargo.toml"
+        match = _re.search(r'^version\s*=\s*"([^"]+)"', cargo.read_text(), _re.M)
+        return match.group(1) if match else "unknown"
+
+
+__version__ = _get_version()
 
 
 # @dataclass
 class PythonArgs(NamedTuple):
+    """Parsed command-line arguments for a single rygex search.
+
+    Fields mirror the CLI flags; ``None``/``False`` means the flag was
+    not supplied. ``start``/``end``/``pyreg``/``rpyreg``/``gen`` are
+    ``[pattern, optional index]`` lists. ``lines`` is an ``int`` or a
+    ``slice`` produced by :func:`parse_slice`.
+    """
     start:        Optional[list[str]]         = None
     end:          Optional[list[str]]         = None
     fixed_string: Optional[str]               = None
@@ -34,13 +55,18 @@ class PythonArgs(NamedTuple):
 
 
 def parse_slice(s: str) -> Union[int, slice]:
-    """
-    Turn:
-      '5'     → 5
-      '2:10'  → slice(2,10)
-      '3:15:2'→ slice(3,15,2)
-      ':5'    → slice(None,5)
-      '-1'    → -1
+    """Parse a ``--lines`` value as an integer index or a Python slice.
+
+    Omitted slice components default to ``None``. Excess colons or a
+    non-integer index raise :class:`argparse.ArgumentTypeError`;
+    non-integer slice components raise :class:`ValueError`.
+
+    >>> parse_slice('-1')
+    -1
+    >>> parse_slice('2::3')
+    slice(2, None, 3)
+    >>> parse_slice(':5')
+    slice(None, 5, None)
     """
     if ":" in s:
         parts = s.split(":")
@@ -57,7 +83,10 @@ def parse_slice(s: str) -> Union[int, slice]:
 
 
 class NoEllipsisFormatter(argparse.HelpFormatter):
+    """Help formatter showing ``PATTERN [INDEX]`` for search options."""
+
     def _format_action_invocation(self, action):
+        """Show ``PATTERN [INDEX]`` for start/end/pyreg/rpyreg options."""
         # For -s/--start, -e/--end, -p/--pyreg, -rp/--rpyreg: force "PATTERN [INDEX]"
         if action.dest in ("start", "end", "pyreg", "rpyreg"):
             opts = ", ".join(action.option_strings)
@@ -67,9 +96,11 @@ class NoEllipsisFormatter(argparse.HelpFormatter):
 
 
 def get_args() -> PythonArgs:
-    """
-    Parse command-line args and always return a PythonArgs. If `-v/--version`
-    is passed, argparse will do its own print+exit, so we never “fall off the end.”
+    """Parse the command line into a :class:`PythonArgs`.
+
+    ``argparse`` exits itself on ``--help``, ``--version``, or a
+    parsing error, so this always returns a ``PythonArgs``. The
+    caller is responsible for validating it with ``sense_check``.
     """
     pk = argparse.ArgumentParser(
         prog="rygex",
