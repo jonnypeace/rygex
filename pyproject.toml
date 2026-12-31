@@ -40,3 +40,13 @@ dev = ["pytest", "ruff", "ty"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "SIM", "FURB", "RUF"]
+
+[tool.ty.environment]
+python-version = "3.12"
