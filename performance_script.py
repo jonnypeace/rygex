@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
+import datetime
+import gc
+import resource
+import shlex
+import subprocess
+import time
+from multiprocessing import Event, Process, Queue
+from pathlib import Path
+
 from rich.console import Console
-from rich.table   import Table
 from rich.progress import (
+    BarColumn,
     Progress,
     SpinnerColumn,
-    TextColumn,
-    BarColumn,
-    TimeElapsedColumn,
     TaskProgressColumn,
+    TextColumn,
+    TimeElapsedColumn,
 )
-
-import subprocess, time, gc, datetime, shlex, resource
-from typing import Tuple
-from multiprocessing import Process, Event, Queue
-from pathlib import Path
+from rich.table import Table
 
 ### Required Pip install Rich
 
@@ -157,7 +161,7 @@ def run_free_m(stop_event, out_q: Queue):
 
 
 # ─── MEASUREMENT ────────────────────────────────────────────────────────────────
-def measure(cmd: str, console: Console) -> Tuple[float, float, float, str, float]:
+def measure(cmd: str, console: Console) -> tuple[float, float, float, str, float]:
     resource.setrlimit(resource.RLIMIT_AS, (-1, -1))
     stop_event = Event()
     out_q      = Queue()
@@ -175,17 +179,13 @@ def measure(cmd: str, console: Console) -> Tuple[float, float, float, str, float
     free_m_proc.join()
 
     # retrieve the memory delta
-    if not out_q.empty():
-        mem_increase_mb = out_q.get()
-    else:
-        mem_increase_mb = 0.0
+    mem_increase_mb = out_q.get() if not out_q.empty() else 0.0
 
     gc.collect()
     u1 = resource.getrusage(resource.RUSAGE_CHILDREN)
     real = w1 - w0
     user = u1.ru_utime - u0.ru_utime
     sys_ = u1.ru_stime - u0.ru_stime
-    rss  = u1.ru_maxrss / 1024.0
     if proc.returncode != 0:
         print(f"\n⚠️  [{cmd}] failed rc={proc.returncode}")
         print("  stdout:", out.strip())
